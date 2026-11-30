@@ -5,6 +5,8 @@ services:
     name: wreckline
     runtime: node
     plan: free
+    # This copy lives on a branch of a shared repository; drop the line if the code is on main.
+    branch: wreckline-server
     buildCommand: npm ci --omit=dev && npm run build:web
     startCommand: node server/index.js
     healthCheckPath: /healthz
