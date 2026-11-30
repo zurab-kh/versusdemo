@@ -51,7 +51,7 @@ if (selfContained) {
   scripts = `<script type="application/json" id="model-pack">${JSON.stringify(pack)}</script>\n<script>\n${bundle}\n</script>`;
 }
 
-const styles = (await Promise.all(['base', 'menu', 'lobby', 'betting', 'hud', 'results', 'touch']
+const styles = (await Promise.all(['base', 'menu', 'lobby', 'garage', 'betting', 'hud', 'results', 'touch']
   .map((name) => readFile(path.join(root, 'client/styles', name + '.css'), 'utf8')))).join('\n');
 
 const fragment = `<title>WRECKLINE</title>

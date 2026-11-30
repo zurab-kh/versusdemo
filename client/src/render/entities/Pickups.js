@@ -1,7 +1,10 @@
 import * as THREE from 'three';
 import { glowTexture } from '../textures.js';
 
-/** Repair pads: a floating supply crate over a glowing ring on the road. */
+/** Ring colour per crate kind: repair, nitro, overcharge. */
+const KIND_COLORS = [0x6dff7a, 0x4fd8ff, 0xff9a3d];
+
+/** Crate pads: a floating supply crate over a glowing ring on the road. */
 export class Pickups {
   constructor(scene, track, assets) {
     const glowMap = glowTexture();
@@ -23,12 +26,14 @@ export class Pickups {
       crate.position.y = 2.2;
       group.add(ring, glow, crate);
       scene.add(group);
-      return { group, crate };
+      return { group, crate, ring, glow, kind: -1 };
     });
   }
 
-  sync(mask, time) {
+  sync(mask, time, kinds = 0) {
     this.items.forEach((item, i) => {
+      const kind = Math.floor(kinds / 4 ** i) % 4;
+      if (kind !== item.kind) { item.kind = kind; item.ring.material.color.setHex(KIND_COLORS[kind] || KIND_COLORS[0]); item.glow.material.color.setHex(KIND_COLORS[kind] || KIND_COLORS[0]); }
       item.group.visible = (mask & (1 << i)) !== 0;
       item.crate.rotation.y = time * 1.6 + i;
       item.crate.position.y = 2.2 + Math.sin(time * 3 + i) * 0.3;

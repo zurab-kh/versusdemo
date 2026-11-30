@@ -48,6 +48,31 @@ export function puddleTexture() {
   return tex;
 }
 
+/**
+ * Emissive mask for a facade photo: keeps only the bright, warm pixels (windows with the lights
+ * on) so the building glows where people are home and stays dark everywhere else.
+ */
+export function litWindowsMask(source) {
+  const image = source.image, size = 512;
+  const tex = canvas(size, size, (g) => {
+    g.drawImage(image, 0, 0, size, size);
+    let data;
+    try { data = g.getImageData(0, 0, size, size); } catch { g.fillStyle = '#000'; g.fillRect(0, 0, size, size); return; }
+    const px = data.data;
+    for (let i = 0; i < px.length; i += 4) {
+      const r = px[i], gr = px[i + 1], b = px[i + 2];
+      const luma = (r * 0.3 + gr * 0.59 + b * 0.11) / 255;
+      const warm = r > b * 1.12 ? 1 : 0;
+      const k = Math.max(0, Math.min(1, (luma - 0.5) / 0.25)) * warm;
+      px[i] = r * k; px[i + 1] = gr * k; px[i + 2] = b * k;
+    }
+    g.putImageData(data, 0, 0);
+  });
+  tex.wrapS = source.wrapS; tex.wrapT = source.wrapT;
+  tex.repeat.copy(source.repeat);
+  return tex;
+}
+
 /** Red and white kerb blocks, repeated along the track edge. */
 export function kerbTexture() {
   const tex = canvas(32, 64, (g, w, h) => {

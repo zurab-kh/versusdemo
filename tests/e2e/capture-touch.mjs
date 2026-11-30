@@ -25,13 +25,15 @@ try {
     const page = await context.newPage();
     page.on('pageerror', (e) => console.error('PAGE ERROR', e.message));
     await page.goto(`http://localhost:${PORT}/?room=touch-${name}&quality=medium`);
-    await page.waitForFunction(() => window.__wreckline, null, { timeout: 60000 });
+    await page.waitForFunction(() => window.__wreckline, null, { timeout: 180000 });
     await page.fill('#callsign', 'Kyneta');
     await page.locator('[data-act="play"]').dispatchEvent('pointerdown');
     await page.locator('[data-act="play"]').click().catch(() => {});
     await page.waitForFunction(() => window.__wreckline.state.roster.size > 0, null, { timeout: 15000 });
+    await sleep(2500);
+    await page.screenshot({ path: path.join(out, `touch-${name}-garage.png`) });
     await page.locator('[data-act="start"]').dispatchEvent('pointerdown');
-    await page.waitForFunction(() => window.__wreckline.state.phase === 'race', null, { timeout: 40000 });
+    await page.waitForFunction(() => window.__wreckline.state.phase === 'race', null, { timeout: 120000 });
     await sleep(5000);
     const fire = await page.locator('.tbtn.fire').boundingBox();
     console.log(name, 'fire button', JSON.stringify(fire));

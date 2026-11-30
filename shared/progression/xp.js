@@ -6,6 +6,9 @@ export const XP = Object.freeze({
   lap: 60,
   finishBase: 150,
   pickup: 15,
+  /** Extra XP for ending a rival's kill streak, per kill in that streak. */
+  bounty: 35,
+  drift: 12,
 });
 
 /** XP needed to go from `level` to `level + 1`. */

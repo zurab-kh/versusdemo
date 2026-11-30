@@ -2,6 +2,7 @@ import { CAR_FLAG } from '../../shared/constants.js';
 import { S } from '../../shared/protocol.js';
 import { round2 } from '../../shared/math.js';
 import { xpToNext } from '../../shared/progression/xp.js';
+import { crateKind } from '../game/systems/pickups.js';
 
 /** Fast-changing world state shared by every client in the room (built once per send). */
 export function encodeWorld(room) {
@@ -14,7 +15,9 @@ export function encodeWorld(room) {
       Math.ceil(c.hp), Math.ceil(c.shield), flags, Math.round(c.input.st * 10)]);
   }
   let pads = 0;
-  world.pickups.forEach((p, i) => { if (p.timer <= 0) pads |= 1 << i; });
+  // Two bits of crate kind per pad, packed beside the availability mask.
+  let kinds = 0;
+  world.pickups.forEach((p, i) => { if (p.timer <= 0) pads |= 1 << i; kinds += crateKind(p, i) * 4 ** i; });
   return {
     t: S.SNAPSHOT,
     k: room.tickCount,
@@ -25,6 +28,7 @@ export function encodeWorld(room) {
     r: world.rockets.map((r) => [r.id, round2(r.x), round2(r.z), round2(r.h), r.target, r.owner]),
     m: world.mines.map((m) => [m.id, round2(m.x), round2(m.z), m.arm <= 0 ? 1 : 0, m.owner]),
     p: pads,
+    pk: kinds,
   };
 }
 
@@ -36,7 +40,8 @@ export function encodeSelf(room, player) {
   return {
     id: car.id,
     ack: car.ack,
-    s: [car.x, car.z, car.h, car.vx, car.vz, car.nitro, car.ti, car.pad],
+    s: [car.x, car.z, car.h, car.vx, car.vz, car.nitro, car.ti, car.pad, car.drift],
+    oc: round2(car.overcharge), st: car.streak,
     xp: Math.floor(car.xp), need: xpToNext(car.level), lvl: car.level,
     ch: car.choices, pend: car.pending, up: car.up,
     cdr: round2(car.cd.rocket), cdm: round2(car.cd.mine),
@@ -54,6 +59,7 @@ export function encodeRoster(room) {
       lap: Math.max(0, c.lapsDone), place: c.place,
       maxHp: c.stats.maxHp, shieldMax: c.stats.shieldMax,
       up: c.up, fin: c.finished, ft: round2(c.finishTime),
+      ch: c.loadout.ch, gun: c.loadout.gun, tu: c.loadout.tu,
     });
   }
   return { t: S.ROSTER, cars, pool: room.pool.view(), humans: room.players.size, owner: room.owner ? room.owner.carId : 0 };

@@ -8,13 +8,13 @@ import { clamp } from '../math.js';
 const near = { index: 0, lateral: 0, nx: 0, nz: 0 };
 
 export function createCarBody() {
-  return { x: 0, z: 0, h: 0, vx: 0, vz: 0, nitro: 1, ti: 0, pad: 0, boosting: false, wallHit: 0 };
+  return { x: 0, z: 0, h: 0, vx: 0, vz: 0, nitro: 1, ti: 0, pad: 0, drift: 0, boosting: false, wallHit: 0, driftKick: 0 };
 }
 
 export function copyCarBody(from, to) {
   to.x = from.x; to.z = from.z; to.h = from.h;
   to.vx = from.vx; to.vz = from.vz;
-  to.nitro = from.nitro; to.ti = from.ti; to.pad = from.pad;
+  to.nitro = from.nitro; to.ti = from.ti; to.pad = from.pad; to.drift = from.drift;
   return to;
 }
 
@@ -51,13 +51,29 @@ export function stepCar(body, input, stats, dt, track) {
 
   const handbrake = (input.f & INPUT.HANDBRAKE) !== 0;
   if (handbrake) vf -= vf * 0.5 * dt;
-  vr *= Math.exp(-(handbrake ? stats.grip * 0.22 : stats.grip) * dt);
+  // Drift boost: holding a slide on the handbrake builds charge; letting go fires a surge.
+  body.driftKick = 0;
+  if (handbrake) {
+    if (Math.abs(vr) > 5 && vf > 16) body.drift = Math.min(1, body.drift + dt * 0.75);
+    else body.drift = Math.max(0, body.drift - dt * 0.6);
+  } else if (body.drift > 0) {
+    if (body.drift > 0.3) { body.pad = Math.max(body.pad, 0.35 + body.drift * 0.9); body.driftKick = body.drift; }
+    body.drift = 0;
+  }
+  vr *= Math.exp(-(handbrake ? stats.grip * 0.38 : stats.grip) * dt);
 
   const speedRatio = clamp(Math.abs(vf) / stats.maxSpeed, 0, 1.3);
   const authority = clamp(Math.abs(vf) / 9, 0, 1) * (1 - 0.48 * Math.min(1, speedRatio)) * (handbrake ? 1.45 : 1);
   body.h += input.st * stats.turn * authority * Math.sign(vf || 1) * dt;
 
   const nfx = Math.cos(body.h), nfz = Math.sin(body.h);
+  if (handbrake) {
+    // On the handbrake the rear lets go: momentum keeps its direction while the nose swings
+    // round, so the car genuinely slides until grip pulls it straight again.
+    const wx = fx * vf - fz * vr, wz = fz * vf + fx * vr;
+    vf = wx * nfx + wz * nfz;
+    vr = -wx * nfz + wz * nfx;
+  }
   body.vx = nfx * vf - nfz * vr;
   body.vz = nfz * vf + nfx * vr;
   body.x += body.vx * dt;

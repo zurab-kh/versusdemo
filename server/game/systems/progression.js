@@ -30,7 +30,7 @@ export function applyChoice(world, car, index) {
 
   const before = car.stats.maxHp;
   car.up[id] = tierOf(car.up, id) + 1;
-  car.stats = computeStats(car.up);
+  car.stats = computeStats(car.up, car.loadout);
   if (car.alive) car.hp = Math.min(car.stats.maxHp, car.hp + (car.stats.maxHp - before));
   if (id === 'shield') car.shield = car.stats.shieldMax;
 

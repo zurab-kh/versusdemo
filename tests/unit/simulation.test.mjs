@@ -75,3 +75,59 @@ test('a full race runs to results with kills, levels and a settled prize pool', 
   assert.equal(player.balance, 750 + (results.slip.won ? prize : 0), 'winner takes the pot minus the rake');
   console.log(`   winner ${winner.name} in ${winner.finishTime.toFixed(1)}s; kills ${cars.map((c) => c.kills).join('/')}; levels ${cars.map((c) => c.level).join('/')}`);
 });
+
+test('garage loadouts are sanitised and change the car', async () => {
+  const { sanitizeLoadout, TUNE_POINTS, GUN_IDS, CHASSIS_IDS } = await import('../../shared/garage/loadout.js');
+  const cheat = sanitizeLoadout({ ch: 'tank', gun: 'nuke', tu: [9, 9, 9, 9] });
+  assert.equal(cheat.ch, 'brawler'); assert.equal(cheat.gun, 'vulcan');
+  assert.ok(cheat.tu.reduce((a, b) => a + b, 0) <= TUNE_POINTS, 'tuning budget enforced');
+  const fast = computeStats({}, { ch: 'interceptor', gun: 'rail', tu: [3, 0, 1, 0] });
+  const heavy = computeStats({}, { ch: 'juggernaut', gun: 'scatter', tu: [0, 3, 0, 1] });
+  assert.ok(fast.maxSpeed > heavy.maxSpeed && heavy.maxHp > fast.maxHp);
+  assert.equal(fast.gun, 'rail');
+
+  // The server applies a loadout sent from the lobby and ignores it once the race is on.
+  const room = new Room('garage', 99);
+  const player = { id: 1, name: 'Tuner', balance: 1000, carId: 0, send: () => {}, sendRaw: () => {} };
+  room.join(player);
+  room.handle(player, { t: 'load', ch: 'juggernaut', gun: 'cannon', tu: [0, 3, 1, 0] });
+  const car = room.world.cars.get(player.carId);
+  assert.equal(car.loadout.ch, 'juggernaut'); assert.equal(car.stats.gun, 'cannon'); assert.equal(car.hp, car.stats.maxHp);
+  room.enterCountdown(); room.enterRace();
+  room.handle(player, { t: 'load', ch: 'interceptor', gun: 'rail', tu: [3, 0, 1, 0] });
+  assert.equal(car.loadout.ch, 'juggernaut', 'garage is closed during the race');
+  for (const bot of room.world.cars.values()) { assert.ok(GUN_IDS.includes(bot.loadout.gun)); assert.ok(CHASSIS_IDS.includes(bot.loadout.ch)); }
+});
+
+test('every gun deals damage and a held drift pays out a boost', async () => {
+  const { GUN_IDS } = await import('../../shared/garage/loadout.js');
+  for (const gun of GUN_IDS) {
+    const room = new Room('guns-' + gun, 5, { botFill: 2 });
+    const player = { id: 1, name: 'Gunner', balance: 1000, carId: 0, send: () => {}, sendRaw: () => {} };
+    room.join(player);
+    room.handle(player, { t: 'load', ch: 'brawler', gun, tu: [1, 1, 1, 1] });
+    room.enterCountdown(); room.enterRace();
+    const [shooter, target] = [...room.world.cars.values()];
+    shooter.bot = true; target.protect = 0;
+    // Park the target 20 m dead ahead and hold the trigger for three seconds.
+    for (let i = 0; i < 180; i++) {
+      Object.assign(target, { x: shooter.x + Math.cos(shooter.h) * 20, z: shooter.z + Math.sin(shooter.h) * 20, vx: 0, vz: 0, protect: 0 });
+      shooter.input = { th: 0, st: 0, f: 1 }; shooter.protect = 0;
+      room.world.time += DT;
+      (await import('../../server/game/systems/weapons.js')).weaponSystem(room.world, DT);
+    }
+    assert.ok(shooter.damage > 20, `${gun} dealt ${shooter.damage}`);
+  }
+
+  const track = getTrack(), stats = computeStats({});
+  const body = createCarBody();
+  Object.assign(body, track.pointAt(0, 0), { ti: 0, vx: 0, vz: 0 });
+  const h = track.pointAt(0, 0).h;
+  body.vx = Math.cos(h) * 40; body.vz = Math.sin(h) * 40;
+  let kicked = 0;
+  for (let i = 0; i < 45; i++) stepCar(body, { th: 1, st: 0.7, f: 4 }, stats, DT, track);
+  assert.ok(body.drift > 0.3, 'drift charge builds on the handbrake: ' + body.drift);
+  stepCar(body, { th: 1, st: 0, f: 0 }, stats, DT, track);
+  kicked = body.driftKick;
+  assert.ok(kicked > 0.3 && body.pad > 0.4 && body.drift === 0, 'releasing the slide fires the boost');
+});

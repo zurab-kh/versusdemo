@@ -130,8 +130,11 @@ export class AudioEngine {
 
   // ── Game events. volume is a 0..1 distance attenuation from the caller ────
 
-  shot(volume) {
+  shot(volume, gun = 'vulcan') {
     if (!this.ctx) return;
+    if (gun === 'scatter') { this.play('shotgun', 0.75 * volume, 0.95 + Math.random() * 0.1, 240); return; }
+    if (gun === 'rail') { this.play('rail', 0.85 * volume, 0.96 + Math.random() * 0.08, 200); return; }
+    if (gun === 'cannon') { this.play('cannon', 0.7 * volume, 0.94 + Math.random() * 0.12, 120); return; }
     if (!this.play('shot', 0.5 * volume, 0.9 + Math.random() * 0.22, 55) && volume > 0.03) this.burst({ freq: 1900, dur: 0.07, gain: 0.2 * volume, slide: 0.4 });
   }
   explosion(volume) {

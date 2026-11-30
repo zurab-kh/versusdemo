@@ -14,8 +14,6 @@ const BODIES = [
 const WHITE = new THREE.Color(0xffffff);
 let glowTex = null;
 
-/** Which of the three bodies a driver gets; stable per colour slot so everyone agrees. */
-export const bodyIndexFor = (colorIndex) => colorIndex % BODIES.length;
 
 function flat(texture, color, opacity, blending, w, d, y) {
   const mesh = new THREE.Mesh(
@@ -39,9 +37,9 @@ function placeholder(paint) {
 }
 
 /** One combat car. Forward is +X; the root group sits on the ground at the car's position. */
-export function createCarModel(assets, colorHex, colorIndex) {
+export function createCarModel(assets, colorHex, bodyIndex = 1) {
   glowTex ||= glowTexture();
-  const spec = BODIES[bodyIndexFor(colorIndex)];
+  const spec = BODIES[bodyIndex] || BODIES[1];
   const color = new THREE.Color(colorHex);
   // Team colour tints the pearl-white paint while armour and glass keep their own darkness.
   const tint = WHITE.clone().lerp(color, 0.93);
@@ -59,7 +57,7 @@ export function createCarModel(assets, colorHex, colorIndex) {
       const base = node.material;
       node.material = new THREE.MeshPhysicalMaterial({
         map: base.map, normalMap: base.normalMap, roughnessMap: base.roughnessMap, metalnessMap: base.metalnessMap,
-        roughness: base.roughness, metalness: base.metalness, clearcoat: 0.75, clearcoatRoughness: 0.18,
+        roughness: base.roughness, metalness: base.metalness, clearcoat: 1, clearcoatRoughness: 0.08,
       });
       node.material.color.copy(tint);
       node.material.envMapIntensity = 1.2;
@@ -116,7 +114,8 @@ export function createCarModel(assets, colorHex, colorIndex) {
 
   const [fw, fd] = spec.footprint;
   root.add(flat(glowTex, 0x000000, 0.5, THREE.NormalBlending, fw * 1.1, fd * 1.15, 0.035));
-  const glow = flat(glowTex, color, 0.45, THREE.AdditiveBlending, fw * 1.35, fd * 1.5, 0.05);
+  // A faint wash of the paint colour on the road: reflected light, not underglow.
+  const glow = flat(glowTex, color, 0.07, THREE.AdditiveBlending, fw * 1.35, fd * 1.5, 0.05);
   root.add(glow);
 
   // Head and tail lamps read at a distance and tell you which way a car is pointing.
@@ -128,7 +127,7 @@ export function createCarModel(assets, colorHex, colorIndex) {
   };
   const lamps = [lamp(0xfff0c8, fw * 0.36, 1.5), lamp(0xff2038, -fw * 0.36, 1.7)];
   // Headlight pool thrown onto the road ahead.
-  const beam = flat(glowTex, 0xffe2b0, 0.3, THREE.AdditiveBlending, 15, 7, 0.07);
+  const beam = flat(glowTex, 0xffe2b0, 0.05, THREE.AdditiveBlending, 15, 7, 0.07);
   beam.position.x = fw * 0.36 + 6.5;
   root.add(beam);
 

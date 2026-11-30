@@ -53,7 +53,7 @@ export class Input {
     let f = 0;
     if (h.has('Space') || this.mouseFire || pad?.fire || (pad && this.autoFire)) f |= INPUT.FIRE;
     if (h.has('ShiftLeft') || h.has('ShiftRight') || pad?.nitro) f |= INPUT.NITRO;
-    if (h.has('ControlLeft') || h.has('KeyF')) f |= INPUT.HANDBRAKE;
+    if (h.has('ControlLeft') || h.has('KeyF') || pad?.drift) f |= INPUT.HANDBRAKE;
     if (h.has('KeyE') || pad?.rocket) f |= INPUT.ROCKET;
     if (h.has('KeyQ') || pad?.mine) f |= INPUT.MINE;
     return { th, st: Math.round(this.steer * 100) / 100, f };

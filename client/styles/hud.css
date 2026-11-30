@@ -42,7 +42,7 @@
 .bar.xpbar > i { background: linear-gradient(90deg, var(--pink), var(--gold)); box-shadow: 0 0 12px rgba(255, 210, 63, 0.5); }
 
 .speedo { position: absolute; right: 18px; bottom: 18px; width: 128px; height: 128px; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; }
-.speedo .dial { position: absolute; inset: 0; width: 100%; height: 100%; transform: rotate(135deg); filter: drop-shadow(0 0 8px rgba(34, 225, 255, 0.55)); }
+.speedo .dial { position: absolute; inset: 0; width: 100%; height: 100%; transform: rotate(135deg); filter: drop-shadow(0 0 6px rgba(255, 200, 110, 0.45)); }
 .speedo .dial circle { fill: none; stroke-width: 7; stroke-linecap: round; }
 .speedo .dial .rail { stroke: rgba(255, 255, 255, 0.12); stroke-dasharray: 245 327; }
 .speedo .dial .fill { stroke: url(#dial-grad); stroke-dasharray: 0 327; }
@@ -113,3 +113,10 @@
   animation: incoming 0.35s steps(2) infinite; box-shadow: 0 0 30px rgba(255, 30, 60, 0.8);
 }
 @keyframes incoming { 50% { opacity: 0.35; } }
+
+/* Drift charge and overcharged guns */
+.bar.dr { opacity: 0.35; }
+.bar.dr i { background: linear-gradient(90deg, #4fd8ff, #ffffff); }
+.bar.dr.charged { opacity: 1; box-shadow: 0 0 10px rgba(79, 216, 255, 0.7); }
+.slot.gun.hot { border-color: #ff9a3d; box-shadow: 0 0 14px rgba(255, 154, 61, 0.7); }
+.slot .oc { position: absolute; right: 4px; bottom: 2px; font-size: 11px; font-weight: 900; color: #ff9a3d; }

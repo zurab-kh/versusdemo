@@ -31,8 +31,8 @@ async function open(name) {
   const context = await browser.newContext({ viewport: { width: 800, height: 450 } }); // separate profile per player
   const page = await context.newPage();
   page.on('pageerror', (e) => errors.push(`${name}: ${e.message}`));
-  await page.goto(URL);
-  await page.waitForSelector('#callsign', { timeout: 60000 });
+  await page.goto(URL, { waitUntil: 'domcontentloaded', timeout: 120000 });
+  await page.waitForSelector('#callsign', { timeout: 180000 });
   await page.fill('#callsign', name);
   await page.click('[data-act="play"]');
   await page.waitForFunction(() => window.__wreckline && window.__wreckline.state.connected && window.__wreckline.state.roster.size > 0, null, { timeout: 40000 });

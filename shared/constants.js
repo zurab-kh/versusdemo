@@ -34,7 +34,8 @@ export const INPUT = Object.freeze({ FIRE: 1, NITRO: 2, HANDBRAKE: 4, ROCKET: 8,
 /** Bit flags packed into the per-car snapshot record. */
 export const CAR_FLAG = Object.freeze({ ALIVE: 1, PROTECTED: 2, NITRO: 4, FINISHED: 8, FIRING: 16 });
 
-export const CAR_COLORS = ['#22e1ff', '#ff3d81', '#ffd23f', '#7cff5b', '#b06bff', '#ff8a3d', '#4d8dff', '#f4f4f8'];
+/** Factory paints: racing blue, rosso, yellow, green, violet, orange, teal, pearl white. */
+export const CAR_COLORS = ['#2f7fe0', '#d4202f', '#f2b90c', '#35a55a', '#7a4fd0', '#ee6a1f', '#16a7a2', '#eceef2'];
 
 export const DEMO_START_BALANCE = 1000;
 /** Buy-in tables for the demo prize pool and the house rake taken from every pot. */

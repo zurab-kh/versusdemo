@@ -7,6 +7,8 @@ import { createCar } from '../game/entities.js';
 import { rankCars } from '../game/systems/race.js';
 import { applyChoice } from '../game/systems/progression.js';
 import { DemoPool } from '../betting/DemoPool.js';
+import { randomLoadout, sanitizeLoadout } from '../../shared/garage/loadout.js';
+import { computeStats } from '../../shared/progression/stats.js';
 import { encodeRoster, encodeSelf, encodeWorld } from '../net/snapshot.js';
 import { BOT_NAMES } from '../game/botNames.js';
 
@@ -88,11 +90,11 @@ export class Room {
     this.broadcastRoster();
   }
 
-  spawnCar({ name, bot, skill = 1 }) {
+  spawnCar({ name, bot, skill = 1, loadout }) {
     const used = new Set([...this.world.cars.values()].map((c) => c.color));
     let color = 0;
     while (used.has(color) && color < CAR_COLORS.length - 1) color++;
-    const car = createCar({ id: this.nextCarId++, name, color, bot, skill });
+    const car = createCar({ id: this.nextCarId++, name, color, bot, skill, loadout });
     this.world.addCar(car);
     return car;
   }
@@ -108,7 +110,7 @@ export class Room {
     while (this.world.cars.size < target) {
       const taken = new Set(cars().map((c) => c.name));
       const name = BOT_NAMES.find((n) => !taken.has(n)) || 'Bot ' + this.nextCarId;
-      this.spawnCar({ name, bot: true, skill: 0.84 + this.rng() * 0.13 });
+      this.spawnCar({ name, bot: true, skill: 0.84 + this.rng() * 0.13, loadout: randomLoadout(this.rng) });
     }
   }
 
@@ -127,6 +129,15 @@ export class Room {
       }
       case C.PICK:
         if (car && this.phase === PHASE.RACE) applyChoice(this.world, car, msg.i | 0);
+        break;
+      case C.LOADOUT:
+        // The garage is open until the lights go out.
+        if (car && this.phase === PHASE.LOBBY) {
+          car.loadout = sanitizeLoadout(msg);
+          car.stats = computeStats(car.up, car.loadout);
+          car.hp = car.stats.maxHp;
+          this.broadcastRoster();
+        }
         break;
       case C.BET: {
         // Table stake: one buy-in for everybody, chosen by the room owner in the lobby.

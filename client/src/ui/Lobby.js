@@ -2,6 +2,7 @@ import { CAR_COLORS, PHASE } from '@shared/constants.js';
 import { esc, setHtml, setText, toast } from './dom.js';
 import { t } from '../core/i18n.js';
 import { PoolPanel } from './PoolPanel.js';
+import { Garage } from './Garage.js';
 
 /** Pre-race screen: starting grid, countdown, invite link and the demo prize pool. */
 export class Lobby {
@@ -21,9 +22,11 @@ export class Lobby {
         <div class="lobby-actions" data-el="actions"></div>
         <div class="lobby-hint" data-el="hint"></div>
       </div>
-      <div class="lobby-col panel" data-el="bets"></div>`;
+      <div class="lobby-col panel" data-el="bets"></div>
+      <div class="garage panel" data-el="garage"></div>`;
     this.el = Object.fromEntries([...root.querySelectorAll('[data-el]')].map((n) => [n.dataset.el, n]));
     this.pool = new PoolPanel(this.el.bets, ctx);
+    this.garage = new Garage(this.el.garage, ctx);
 
     this.el.actions.addEventListener('pointerdown', (e) => {
       const act = e.target.closest('[data-act]')?.dataset.act;
@@ -61,5 +64,6 @@ export class Lobby {
         <span class="meta">${car.id === state.myId ? `<span class="tag you">${t('you')}</span>` : car.bot ? `<span class="tag">${t('bot')}</span>` : ''}</span>
       </div>`).join(''));
     this.pool.update();
+    this.garage.update();
   }
 }

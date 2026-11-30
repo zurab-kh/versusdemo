@@ -1,4 +1,7 @@
 import { stepCar } from '../../../shared/physics/car.js';
+import { EV } from '../../../shared/protocol.js';
+import { XP } from '../../../shared/progression/xp.js';
+import { grantXp } from './progression.js';
 
 const COAST = { th: 0, st: 0, f: 0 };
 // Headroom for clients on slow devices that deliver a burst of inputs once per long frame.
@@ -44,6 +47,10 @@ export function movementSystem(world, dt) {
 
 function step(world, car, input, dt) {
   stepCar(car, input, car.stats, dt, world.track);
+  if (car.driftKick > 0) {
+    world.emit(EV.DRIFT, car.id, Math.round(car.driftKick * 100) / 100);
+    grantXp(world, car, XP.drift * car.driftKick);
+  }
   if (car.wallHit > 22 && car.protect <= 0) {
     car.pendingWallDamage = (car.pendingWallDamage || 0) + (car.wallHit - 22) * 0.35;
   }

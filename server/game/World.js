@@ -20,7 +20,7 @@ export class World {
     this.cars = new Map();
     this.rockets = [];
     this.mines = [];
-    this.pickups = track.pickups.map((index) => ({ index, ...track.pointAt(index), timer: 0 }));
+    this.pickups = track.pickups.map((index) => ({ index, ...track.pointAt(index), timer: 0, taken: 0 }));
     this.events = [];
     this.time = 0;
     this.racing = false;
@@ -49,7 +49,7 @@ export class World {
     }
     this.rockets.length = 0;
     this.mines.length = 0;
-    for (const p of this.pickups) p.timer = 0;
+    for (const p of this.pickups) { p.timer = 0; p.taken = 0; }
     this.time = 0;
     this.finishers = 0;
     this.firstFinishAt = 0;

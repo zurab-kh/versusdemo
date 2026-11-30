@@ -7,6 +7,7 @@ export const PRESETS = [
   { id: 'low', pixelRatio: 0.75, msaa: 0, bloom: false, vignette: true, shadows: 0 },
   { id: 'medium', pixelRatio: 1, msaa: 2, bloom: true, vignette: true, shadows: 1024 },
   { id: 'high', pixelRatio: 1.5, msaa: 4, bloom: true, vignette: true, shadows: 2048 },
+  { id: 'ultra', pixelRatio: 2, supersample: 1.5, msaa: 4, bloom: true, vignette: true, shadows: 4096 },
 ];
 const KEY = 'wreckline.quality';
 const SLOW_FRAME = 1 / 42, WINDOW = 150;
@@ -20,7 +21,8 @@ export class Quality {
     const start = PRESETS.findIndex((p) => p.id === (forced || saved));
     // Handhelds start one step down: their screens are dense and their GPUs run hot.
     const handheld = window.matchMedia?.('(pointer: coarse)').matches;
-    this.index = start >= 0 ? start : PRESETS.length - (handheld ? 2 : 1);
+    // Ultra is opt-in (key G or ?quality=ultra): it is meant for strong desktop GPUs and 4K screens.
+    this.index = start >= 0 ? start : handheld ? 1 : 2;
     /** A hand-picked or forced preset is never overridden by the automatic step-down. */
     this.locked = !!forced;
     this.slow = 0;
@@ -35,7 +37,7 @@ export class Quality {
     this.onChange(this.preset);
   }
 
-  /** Player shortcut: low → medium → high → low. */
+  /** Player shortcut: low → medium → high → ultra → low. */
   cycle() { this.set((this.index + 1) % PRESETS.length, true); return this.preset.id; }
 
   /** Feed every frame's duration; drops one preset after a sustained run of slow frames. */

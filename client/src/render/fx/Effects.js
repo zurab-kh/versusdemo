@@ -59,8 +59,36 @@ export class Effects {
   // ── Gunfire ───────────────────────────────────────────────────────────────
 
   /** One machine-gun round from (x1,z1) to (x2,z2); `hit` is true when it struck a car. */
-  shot(x1, z1, x2, z2, color, hit, mine) {
+  shot(x1, z1, x2, z2, color, hit, mine, gun = 'vulcan') {
     const y1 = 1.25, y2 = 1.1, dx = x2 - x1, dz = z2 - z1, len = Math.hypot(dx, dz) || 1, ux = dx / len, uz = dz / len;
+    if (gun === 'rail') {
+      // A standing beam that lingers, a muzzle ring and a hard flash where it lands.
+      this.streaks.bolt(x1, y1, z1, x2, y2, z2, RAIL, 0.5, 0.28);
+      this.streaks.bolt(x1, y1, z1, x2, y2, z2, WHITE, 0.16, 0.2);
+      this.ring(x1, z1, 3.2, 0x8fdcff, 0.3, y1);
+      this.light(x1, y1 + 1, z1, 0x8fdcff, 60, 0.18);
+      for (let i = 0; i < 10; i++) this.sparks.spawn(x1 + dx * Math.random(), y1, z1 + dz * Math.random(), rnd(3), 1 + Math.random() * 2, rnd(3), 0.3, 1.2, 0.5, 0.8, 1, 0.8, 4);
+      if (hit) { this.impact(x2, y2, z2, -ux, -uz); this.impact(x2, y2, z2, -ux, -uz); this.ring(x2, z2, 4, 0x8fdcff, 0.3, y2); }
+      return;
+    }
+    if (gun === 'cannon') {
+      this.streaks.bullet(x1, y1, z1, x2, y2, z2, CANNON, 0.5, 420, 12);
+      this.flames.spawn(x1 + ux * 0.9, y1, z1 + uz * 0.9, ux * 12, 0.8, uz * 12, 0.1, 2.6, 0.7, 0.55, 0.35, 5, 0, 0.5, rnd(20));
+      this.smoke.spawn(x1, y1 + 0.3, z1, ux * 4 + rnd(2), 2, uz * 4 + rnd(2), 0.6, 1.8, 0.45, 0.45, 0.5, 1.6, -1, 1.3, rnd(2));
+      if (hit) {
+        this.impact(x2, y2, z2, -ux, -uz);
+        for (let i = 0; i < 5; i++) this.flames.spawn(x2 + rnd(1.5), y2 + Math.random(), z2 + rnd(1.5), rnd(5), 3 + Math.random() * 4, rnd(5), 0.3, 3, 0.7, 0.5, 0.3, 3, 0, 0.6, rnd(8));
+        this.ring(x2, z2, 5.5, 0xffa860, 0.3, 0.4);
+        this.light(x2, 2, z2, 0xff9a50, 45, 0.2);
+      }
+      return;
+    }
+    if (gun === 'scatter') {
+      this.streaks.bullet(x1, y1, z1, x2, y2, z2, color, 0.13, 520, 7);
+      if (Math.random() < 0.3) this.flames.spawn(x1 + ux * 0.8, y1, z1 + uz * 0.8, ux * 10, 0.6, uz * 10, 0.08, 2.4, 0.7, 0.55, 0.35, 5, 0, 0.5, rnd(20));
+      if (hit) this.impact(x2, y2, z2, -ux, -uz);
+      return;
+    }
     this.streaks.bullet(x1, y1, z1, x2, y2, z2, color, mine ? 0.3 : 0.24);
     // Hot core so the round reads against bright scenery too.
     this.streaks.bullet(x1, y1, z1, x2, y2, z2, WHITE, 0.09, 620, 9);
@@ -209,3 +237,4 @@ export class Effects {
 }
 
 const WHITE = new THREE.Color(1, 1, 1);
+const RAIL = new THREE.Color(0.45, 0.8, 1), CANNON = new THREE.Color(1, 0.7, 0.35);

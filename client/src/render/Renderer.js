@@ -46,8 +46,10 @@ const FINISH = {
       c.r = mix(c.r, texture2D(tDiffuse, vUv + d * fringe).r, 0.65);
       c.b = mix(c.b, texture2D(tDiffuse, vUv - d * fringe).b, 0.65);
       float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
-      c = mix(vec3(l), c, 1.22);
-      c += mix(vec3(-0.014, 0.006, 0.022), vec3(0.022, 0.008, -0.016), smoothstep(0.15, 0.85, l));
+      // Film-style grade: a gentle S-curve, natural saturation, cool shadows under warm highlights.
+      c = mix(c, c * c * (3.0 - 2.0 * c), 0.22);
+      c = mix(vec3(l), c, 1.06);
+      c += mix(vec3(-0.008, 0.0, 0.012), vec3(0.012, 0.004, -0.01), smoothstep(0.15, 0.85, l));
       c *= 1.0 - smoothstep(0.34, 0.95, r2 * 2.2) * 0.45;
       c += (fract(sin(dot(vUv + fract(uTime), vec2(12.9898, 78.233))) * 43758.5453) - 0.5) * 0.012;
       gl_FragColor = vec4(max(c, 0.0), 1.0);
@@ -59,7 +61,7 @@ export class Renderer {
     this.canvas = canvas;
     this.gl = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
     this.gl.toneMapping = THREE.ACESFilmicToneMapping;
-    this.gl.toneMappingExposure = 1.3;
+    this.gl.toneMappingExposure = 1.05;
     this.gl.shadowMap.type = THREE.PCFSoftShadowMap;
 
     this.scene = new THREE.Scene();
@@ -71,7 +73,7 @@ export class Renderer {
 
     this.world = buildEnvironment(this.scene, track, assets);
     const skyLight = this.world.bakeEnvironment(this.gl);
-    if (skyLight) { this.scene.environment = skyLight; this.scene.environmentIntensity = 1.25; }
+    if (skyLight) { this.scene.environment = skyLight; this.scene.environmentIntensity = 1.0; }
     this.flare = new SunFlare(this.scene, this.world);
     this.road = buildTrackMesh(this.scene, track, assets);
     this.scenery = buildScenery(this.scene, track, assets, this.world);
@@ -84,6 +86,9 @@ export class Renderer {
     this.projected = new THREE.Vector3();
     this.pickups = new Pickups(this.scene, track, assets);
     this.chase = new ChaseCamera(this.camera);
+    // Real headlights for the local car: one spot light that actually illuminates the road.
+    this.headlight = new THREE.SpotLight(0xfff0d8, 0, 85, 0.5, 0.7, 1.3);
+    this.scene.add(this.headlight, this.headlight.target);
 
     this.quality = new Quality((preset) => this.applyQuality(preset));
     this.applyQuality(this.quality.preset);
@@ -94,7 +99,9 @@ export class Renderer {
 
   /** (Re)build the post-processing chain for a preset. */
   applyQuality(preset) {
-    this.pixelRatio = Math.min(window.devicePixelRatio || 1, 2, preset.pixelRatio);
+    const dpr = window.devicePixelRatio || 1;
+    // Ultra supersamples: it renders above the screen's own resolution and scales down.
+    this.pixelRatio = preset.supersample ? Math.min(2.5, dpr * preset.supersample) : Math.min(dpr, 2, preset.pixelRatio);
     // Real shadows from the sun; the map size follows the preset and low turns them off.
     const sun = this.world.sun;
     this.gl.shadowMap.enabled = preset.shadows > 0;
@@ -103,6 +110,9 @@ export class Renderer {
       sun.shadow.mapSize.set(preset.shadows, preset.shadows);
       sun.shadow.map?.dispose(); sun.shadow.map = null;
     }
+    // The low preset drops the extra lights: fewer lights means cheaper shaders everywhere.
+    this.headlight.visible = preset.shadows > 0;
+    this.world.fill.visible = preset.shadows > 0;
     this.gl.shadowMap.needsUpdate = true;
     this.scene.traverse((node) => { if (node.material) node.material.needsUpdate = true; });
     this.composer?.dispose();
@@ -112,7 +122,7 @@ export class Renderer {
     this.composer.addPass(new RenderPass(this.scene, this.camera));
     this.bloom = null;
     if (preset.bloom) {
-      this.bloom = new UnrealBloomPass(new THREE.Vector2(1, 1), 0.42, 0.5, 0.92);
+      this.bloom = new UnrealBloomPass(new THREE.Vector2(1, 1), 0.3, 0.55, 0.95);
       this.composer.addPass(this.bloom);
     }
     this.finish = preset.vignette ? new ShaderPass(FINISH) : null;
@@ -158,11 +168,18 @@ export class Renderer {
   render(state, buffer, now, dt) {
     this.cars.sync(state, dt, now);
     this.projectiles.sync(state, buffer, now, now);
-    this.pickups.sync(state.pads, now);
+    this.pickups.sync(state.pads, now, state.padKinds);
     // Keep the shadow box over whatever the camera is looking at.
     const sun = this.world.sun, look = this.chase.look;
     sun.target.position.set(look.x, 0, look.z);
     sun.position.copy(this.world.sunDir).multiplyScalar(260).add(sun.target.position);
+    const mine = state.cars.get(state.myId);
+    if (mine) {
+      const fx = Math.cos(mine.h), fz = Math.sin(mine.h);
+      this.headlight.position.set(mine.x + fx * 1.6, 1.1, mine.z + fz * 1.6);
+      this.headlight.target.position.set(mine.x + fx * 30, 0, mine.z + fz * 30);
+    }
+    this.headlight.intensity = mine ? 2600 : 0;
     this.world.update(now, this.camera);
     this.road.update(now);
     this.scenery.update(now);

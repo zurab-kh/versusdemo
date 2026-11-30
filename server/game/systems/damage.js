@@ -34,6 +34,9 @@ function destroy(world, car, weapon) {
   car.hp = 0;
   car.shield = 0;
   car.deaths += 1;
+  const bounty = car.streak >= 2 ? car.streak * XP.bounty : 0;
+  car.streak = 0;
+  car.overcharge = 0;
   car.respawn = TIMING.respawn;
   car.vx = car.vz = 0;
   car.firing = false;
@@ -42,7 +45,9 @@ function destroy(world, car, weapon) {
   const killer = world.time - car.lastHitAt < XP.assistWindow ? world.cars.get(car.lastHitBy) : null;
   if (killer) {
     killer.kills += 1;
-    grantXp(world, killer, XP.kill);
+    killer.streak += 1;
+    if (killer.streak >= 2) world.emit(EV.STREAK, killer.id, killer.streak);
+    grantXp(world, killer, XP.kill + bounty);
     if (killer.alive && killer.stats.killHeal) {
       killer.hp = Math.min(killer.stats.maxHp, killer.hp + killer.stats.maxHp * killer.stats.killHeal);
     }

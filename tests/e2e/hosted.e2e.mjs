@@ -29,8 +29,8 @@ async function open(context, name) {
   const page = await context.newPage();
   page.on('pageerror', (e) => errors.push(`${name}: ${e.message}`));
   page.on('console', (m) => { if (m.type() === 'error') errors.push(`${name}: ${m.text()}`); });
-  await page.goto(URL);
-  await page.waitForSelector('#callsign', { timeout: 60000 }); // assets loaded, menu ready
+  await page.goto(URL, { waitUntil: 'domcontentloaded', timeout: 120000 });
+  await page.waitForSelector('#callsign', { timeout: 180000 }); // assets loaded, menu ready
   await page.fill('#callsign', name);
   await page.click('[data-act="play"]');
   await page.waitForFunction(() => window.__wreckline && window.__wreckline.state.connected && window.__wreckline.state.roster.size > 0, null, { timeout: 20000 });

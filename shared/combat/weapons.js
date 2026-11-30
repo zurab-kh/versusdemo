@@ -1,6 +1,5 @@
 /** Weapon tuning. Tier-indexed arrays use index = tier - 1. */
 export const WEAPONS = Object.freeze({
-  mg: { range: 78, cone: 0.2, spread: 0.035 },
   rocket: {
     speed: 86, turn: 3.0, life: 3.4, radius: 8,
     lockRange: 140, lockCone: 0.55,
@@ -19,5 +18,6 @@ export const WEAPONS = Object.freeze({
     interval: [1.6, 1.4, 1.2],
   },
   ram: { minSpeed: 14, damagePerSpeed: 0.55 },
-  pickup: { heal: 35, respawn: 12, radius: 3.6 },
+  // Crates cycle through three kinds: repair, nitro refill + surge, overcharged guns.
+  pickup: { heal: 40, respawn: 10, radius: 3.6, kinds: ['repair', 'nitro', 'overcharge'], overcharge: 7, overchargeDamage: 1.6 },
 });

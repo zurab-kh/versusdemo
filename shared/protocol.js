@@ -3,6 +3,7 @@ export const C = Object.freeze({
   HELLO: 'hello',
   INPUT: 'in',
   PICK: 'pick',
+  LOADOUT: 'load',   // { ch, gun, tu } — garage choice, accepted in the lobby
   BET: 'bet',
   START: 'start',
   PING: 'ping',
@@ -19,12 +20,14 @@ export const S = Object.freeze({
 
 /** Gameplay events batched into snapshots (first array element is the kind). */
 export const EV = Object.freeze({
-  SHOT: 'shot',       // [kind, shooterId, x1, z1, x2, z2, hitId]
+  SHOT: 'shot',       // [kind, shooterId, x1, z1, x2, z2, hitId, gunIndex]
   ZAP: 'zap',         // [kind, fromId, toId]
   BOOM: 'boom',       // [kind, x, z, size]
   KILL: 'kill',       // [kind, killerId, victimId, weapon]
   HIT: 'hit',         // [kind, victimId, amount, attackerId]
-  PICKUP: 'pickup',   // [kind, carId, pickupIndex]
+  PICKUP: 'pickup',   // [kind, carId, pickupIndex, crateKind]
+  DRIFT: 'drift',     // [kind, carId, charge 0..1] — a drift boost was released
+  STREAK: 'streak',   // [kind, carId, kills in a row]
   LEVEL: 'level',     // [kind, carId, level]
   UPGRADE: 'upg',     // [kind, carId, upgradeId, tier]
   LAP: 'lap',         // [kind, carId, lap]

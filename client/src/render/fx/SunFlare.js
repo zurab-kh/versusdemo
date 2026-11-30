@@ -18,7 +18,7 @@ export class SunFlare {
       return s;
     };
     // Buildings hide the glow itself; the ghosts live on the lens and ignore depth.
-    this.glow = sprite(0xffb070, 0.26, true);
+    this.glow = sprite(0xffd0a0, 0.3, true);
     this.glow.position.copy(this.position);
     this.glow.scale.setScalar(820);
     this.ghosts = [[0.35, 0xff8a5c, 60], [0.62, 0x7ad8ff, 34], [0.95, 0xffd08a, 90], [1.35, 0xc79bff, 48]].map(([along, color, size]) => {

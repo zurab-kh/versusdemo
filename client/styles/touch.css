@@ -9,7 +9,7 @@ html, body, #stage { touch-action: none; overscroll-behavior: none; -webkit-touc
 #touch[hidden] { display: none; }
 .pad { position: absolute; bottom: max(14px, env(safe-area-inset-bottom, 0px)); display: flex; gap: 12px; align-items: flex-end; pointer-events: none; }
 .pad.steer { left: max(16px, env(safe-area-inset-left, 0px)); }
-.pad.actions { right: max(16px, env(safe-area-inset-right, 0px)); flex-wrap: wrap; justify-content: flex-end; max-width: min(46vw, 330px); }
+.pad.actions { right: max(16px, env(safe-area-inset-right, 0px)); flex-wrap: wrap; justify-content: flex-end; max-width: min(52vw, 420px); }
 .tbtn {
   pointer-events: auto; touch-action: none; width: clamp(54px, 9.5vw, 84px); aspect-ratio: 1; border-radius: 50%;
   display: grid; place-items: center; align-content: center; font-size: clamp(18px, 3.4vw, 28px); line-height: 1; color: #fff;

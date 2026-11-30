@@ -17,7 +17,7 @@ export function createGameState() {
     pool: { open: true, buyIn: 100, seats: 0, pot: 0, rake: 0.1, rakeAmount: 0, prize: 0 },
     ownerId: 0,
     /** Private progression + demo wallet. */
-    me: { xp: 0, need: 70, lvl: 1, choices: null, pending: 0, up: {}, cdr: 0, cdm: 0, balance: DEMO_START_BALANCE, staked: false },
+    me: { xp: 0, need: 70, lvl: 1, choices: null, pending: 0, up: {}, cdr: 0, cdm: 0, balance: DEMO_START_BALANCE, staked: false, overcharge: 0, streak: 0 },
     /** id → live car view (interpolated or predicted transform + vitals). */
     cars: new Map(),
     /** Car the next rocket would chase (0 = none), computed locally for the reticle. */
@@ -25,6 +25,8 @@ export function createGameState() {
     rockets: [],
     mines: [],
     pads: 0,
+    /** Two bits per pad: 0 repair, 1 nitro, 2 overcharge. */
+    padKinds: 0,
     results: null,
   };
 }

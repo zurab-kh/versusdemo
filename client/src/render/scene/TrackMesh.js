@@ -2,13 +2,13 @@ import * as THREE from 'three';
 import { checkerTexture, chevronTexture, glowTexture, kerbTexture, laneTexture, puddleTexture } from '../textures.js';
 import { ribbon } from './ribbon.js';
 
-/** Barrier neon per zone: [left, right]. */
+/** Marker-light and street-lamp colour per zone: [left, right]. Sodium, tungsten and LED whites. */
 const ZONE_NEON = {
-  downtown: [0x22e1ff, 0xff3d81],
-  tunnel: [0xffa23d, 0xffa23d],
-  harbor: [0xffd23f, 0x22e1ff],
-  coast: [0xff3d81, 0x7cff5b],
-  hills: [0xb06bff, 0x22e1ff],
+  downtown: [0xffe6c4, 0xffe6c4],
+  tunnel: [0xffb35c, 0xffb35c],
+  harbor: [0xffc880, 0xdfeaff],
+  coast: [0xfff2dc, 0xfff2dc],
+  hills: [0xdfeaff, 0xdfeaff],
 };
 const neonOf = (track, k, side) => new THREE.Color((ZONE_NEON[track.zoneAt(k).id] || ZONE_NEON.downtown)[side === 1 ? 0 : 1]);
 
@@ -28,7 +28,7 @@ export function buildTrackMesh(scene, track, assets) {
   wet.channel = 1;
   const road = new THREE.Mesh(
     roadGeometry,
-    new THREE.MeshStandardMaterial({ map: asphalt, color: asphalt ? 0x9c9cab : 0x15161f, roughness: 1, roughnessMap: wet, metalness: 0.05, envMapIntensity: 1.25, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 }),
+    new THREE.MeshStandardMaterial({ map: asphalt, color: asphalt ? 0xb4b4b4 : 0x15161f, roughness: 1, roughnessMap: wet, metalness: 0.03, envMapIntensity: 1.0, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 }),
   );
   road.receiveShadow = true;
   scene.add(road);
@@ -58,17 +58,30 @@ export function buildTrackMesh(scene, track, assets) {
   paint.renderOrder = 1;
   scene.add(paint);
 
+  const barrierMap = assets.tiled('barrier', 1);
   for (const side of [1, -1]) {
     const wall = new THREE.Mesh(
       ribbon(track, ({ k, s, x, z, nx, nz, hw }, pos, uv, col) => {
         const ox = x + nx * hw * side, oz = z + nz * hw * side;
-        pos.push(ox, -0.4, oz, ox, 1.3, oz);
-        const c = neonOf(track, k, side), lit = Math.floor(s / 3) % 2 === 0 ? 1 : 0.22;
-        col.push(c.r * lit * 0.16, c.g * lit * 0.16, c.b * lit * 0.16, c.r * lit * 0.75, c.g * lit * 0.75, c.b * lit * 0.75);
+        // A row of marker lights along the top of the barrier.
+        pos.push(ox, 1.24, oz, ox, 1.36, oz);
+        const c = neonOf(track, k, side), lit = Math.floor(s / 2) % 3 === 0 ? 0.9 : 0.05;
+        col.push(c.r * lit, c.g * lit, c.b * lit, c.r * lit, c.g * lit, c.b * lit);
       }),
       new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide }),
     );
     scene.add(wall);
+    // The barrier itself: precast concrete with a painted band, lit like the rest of the world.
+    const barrier = new THREE.Mesh(
+      ribbon(track, ({ x, z, nx, nz, hw, dist }, pos, uv) => {
+        const ox = x + nx * hw * side, oz = z + nz * hw * side;
+        pos.push(ox, -0.3, oz, ox, 1.25, oz);
+        uv.push(dist / 11, 0, dist / 11, 1);
+      }),
+      new THREE.MeshStandardMaterial({ map: barrierMap, color: barrierMap ? 0xd8d8d8 : 0x8a8a8a, roughness: 0.9, metalness: 0, envMapIntensity: 0.3, side: THREE.DoubleSide }),
+    );
+    barrier.receiveShadow = true;
+    scene.add(barrier);
   }
 
   // Light pylons outside the tunnel and the palm-lined coast.
@@ -77,13 +90,13 @@ export function buildTrackMesh(scene, track, assets) {
   const lamps = new THREE.InstancedMesh(new THREE.BoxGeometry(2.6, 0.3, 0.6), new THREE.MeshBasicMaterial(), max);
   // Each lamp throws a soft cone and a pool of its colour onto the wet road.
   const additive = { transparent: true, blending: THREE.AdditiveBlending, depthWrite: false };
-  const pools = new THREE.InstancedMesh(new THREE.PlaneGeometry(15, 15).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: glowTexture(), opacity: 0.34, ...additive }), max);
+  const pools = new THREE.InstancedMesh(new THREE.PlaneGeometry(15, 15).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: glowTexture(), opacity: 0.2, ...additive }), max);
   // The cone is brightest at the lamp and fades to nothing at the road (vertex colours).
   const coneGeometry = new THREE.CylinderGeometry(0.25, 3.6, 6.8, 18, 1, true).translate(0, -3.4, 0);
   const coneFade = [];
   for (let v = 0; v < coneGeometry.attributes.position.count; v++) { const f = coneGeometry.attributes.position.getY(v) > -1 ? 1 : 0; coneFade.push(f, f, f); }
   coneGeometry.setAttribute('color', new THREE.Float32BufferAttribute(coneFade, 3));
-  const cones = new THREE.InstancedMesh(coneGeometry, new THREE.MeshBasicMaterial({ opacity: 0.055, vertexColors: true, side: THREE.DoubleSide, ...additive }), max);
+  const cones = new THREE.InstancedMesh(coneGeometry, new THREE.MeshBasicMaterial({ opacity: 0.028, vertexColors: true, side: THREE.DoubleSide, ...additive }), max);
   pools.renderOrder = 2; cones.renderOrder = 3;
   const flatQ = new THREE.Quaternion();
   const m = new THREE.Matrix4(), q = new THREE.Quaternion(), one = new THREE.Vector3(1, 1, 1), p = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);
@@ -98,7 +111,7 @@ export function buildTrackMesh(scene, track, assets) {
       pylons.setMatrixAt(n, m.compose(p, q, one));
       p.set(track.px[i] + nx * (hw + 0.1), 7, track.pz[i] + nz * (hw + 0.1));
       lamps.setMatrixAt(n, m.compose(p, q, one));
-      lamps.setColorAt(n, neonOf(track, i, side).multiplyScalar(0.8));
+      lamps.setColorAt(n, neonOf(track, i, side));
       const glow = neonOf(track, i, side).lerp(new THREE.Color(0xffffff), 0.25);
       p.set(track.px[i] + nx * (hw - 2.6), 0.06, track.pz[i] + nz * (hw - 2.6));
       pools.setMatrixAt(n, m.compose(p, flatQ, one)); pools.setColorAt(n, glow);

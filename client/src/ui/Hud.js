@@ -5,6 +5,8 @@ import { esc, formatTime, setHtml, setText } from './dom.js';
 import { t } from '../core/i18n.js';
 import { myCar, myInfo } from '../core/GameState.js';
 import { Minimap } from './Minimap.js';
+
+const GUN_ICONS = { vulcan: '⁍', scatter: '⁘', rail: '━', cannon: '◉' };
 import { KillFeed } from './KillFeed.js';
 import { UpgradePicker } from './UpgradePicker.js';
 
@@ -33,11 +35,12 @@ export class Hud {
         <div class="bar hp"><i data-el="hp"></i><span><b data-l="hull"></b><b class="num" data-el="hpText"></b></span></div>
         <div class="bar sh thin" data-el="shWrap"><i data-el="sh"></i></div>
         <div class="bar nx thin"><i data-el="nitro"></i></div>
+        <div class="bar dr thin" data-el="driftWrap"><i data-el="drift"></i></div>
         <div class="slots" data-el="slots"></div>
       </div>
       <div class="xp panel"><span class="lvl num" data-el="lvl"></span><div class="bar xpbar"><i data-el="xp"></i></div><span class="eyebrow num" data-el="xpText"></span></div>
       <div class="minimap panel"><canvas data-el="map"></canvas></div>
-      <div class="speedo" data-el="speedo"><svg class="dial" viewBox="0 0 120 120" aria-hidden="true"><defs><linearGradient id="dial-grad" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#22e1ff"/><stop offset="0.6" stop-color="#b06bff"/><stop offset="1" stop-color="#ff3d81"/></linearGradient></defs><circle class="rail" cx="60" cy="60" r="52"/><circle class="fill" data-el="dial" cx="60" cy="60" r="52"/></svg><div class="v num" data-el="speed">0</div><div class="u" data-l="kmh"></div></div>`;
+      <div class="speedo" data-el="speedo"><svg class="dial" viewBox="0 0 120 120" aria-hidden="true"><defs><linearGradient id="dial-grad" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#f4f6fb"/><stop offset="0.6" stop-color="#ffc24a"/><stop offset="1" stop-color="#ff4a3a"/></linearGradient></defs><circle class="rail" cx="60" cy="60" r="52"/><circle class="fill" data-el="dial" cx="60" cy="60" r="52"/></svg><div class="v num" data-el="speed">0</div><div class="u" data-l="kmh"></div></div>`;
     this.el = Object.fromEntries([...root.querySelectorAll('[data-el]')].map((n) => [n.dataset.el, n]));
     this.labels = [...root.querySelectorAll('[data-l]')];
     this.minimap = new Minimap(this.el.map, track);
@@ -86,7 +89,7 @@ export class Hud {
   hide() { this.root.hidden = true; }
 
   /** Per-frame values. `speed` is the local car's speed in world units/s. */
-  update(speed, boosting) {
+  update(speed, boosting, drift = 0) {
     const { state, el } = this;
     const car = myCar(state), info = myInfo(state), me = state.me;
     if (!car || !info) return;
@@ -102,6 +105,8 @@ export class Hud {
     el.shWrap.style.display = info.shieldMax ? '' : 'none';
     if (info.shieldMax) el.sh.style.width = (car.shield / info.shieldMax) * 100 + '%';
     el.nitro.style.width = car.nitro * 100 + '%';
+    el.drift.style.width = drift * 100 + '%';
+    el.driftWrap.classList.toggle('charged', drift > 0.3);
     el.xp.style.width = Math.min(100, (me.xp / me.need) * 100) + '%';
     setText(el.lvl, t('level') + ' ' + me.lvl);
     setText(el.xpText, me.xp + ' / ' + me.need + ' XP');
@@ -132,7 +137,7 @@ export class Hud {
         <span class="key">${key}</span>${tier ? `<span class="tier">${'I'.repeat(tier)}</span>` : ''}<span class="ic">${icon}</span>
         ${tier && cooldown > 0 ? `<i class="cool" style="height:${Math.min(100, (cooldown / total) * 100)}%"></i>` : ''}</div>`;
     setHtml(el.slots,
-      slot('SPACE', '⁍', 1 + (up.mg_damage || 0), 0, 1)
+      `<div class="slot ready gun ${me.overcharge > 0 ? 'hot' : ''}"><span class="key">SPACE</span><span class="tier">${'I'.repeat(1 + (up.mg_damage || 0))}</span><span class="ic">${GUN_ICONS[info.gun] || '⁍'}</span>${me.overcharge > 0 ? `<span class="oc num">${Math.ceil(me.overcharge)}</span>` : ''}</div>`
       + slot('E', UPGRADES.rockets.icon, 1 + (up.rockets || 0), me.cdr, WEAPONS.rocket.cooldown[up.rockets || 0])
       + slot('Q', UPGRADES.mines.icon, up.mines || 0, me.cdm, WEAPONS.mine.cooldown[(up.mines || 1) - 1])
       + slot('AUTO', UPGRADES.tesla.icon, up.tesla || 0, 0, 1));

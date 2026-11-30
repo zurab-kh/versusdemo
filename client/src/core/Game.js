@@ -2,6 +2,7 @@ import { CAR_FLAG, DT, PHASE } from '@shared/constants.js';
 import { C, S } from '@shared/protocol.js';
 import { getTrack } from '@shared/track/track.js';
 import { computeStats } from '@shared/progression/stats.js';
+import { GUNS } from '@shared/garage/loadout.js';
 import { WEAPONS } from '@shared/combat/weapons.js';
 import { wrapAngle } from '@shared/math.js';
 import { createGameState, myCar } from './GameState.js';
@@ -111,6 +112,7 @@ export class Game {
   actions() {
     return {
       start: () => this.conn.send({ t: C.START }),
+      send: (message) => this.conn.send(message),
       bet: (amt) => this.conn.send({ t: C.BET, amt }),
       pick: (i) => { if (this.state.me.choices?.[i]) this.conn.send({ t: C.PICK, i }); },
     };
@@ -175,7 +177,7 @@ export class Game {
     this.buffer.push(snap, performance.now() / 1000);
     const previous = state.phase;
     state.phase = snap.ph; state.timer = snap.tm; state.raceTime = snap.rt;
-    state.mines = snap.m; state.pads = snap.p;
+    state.mines = snap.m; state.pads = snap.p; state.padKinds = snap.pk || 0;
     this.incoming = false;
     for (const r of snap.r) {
       if (r[4] === state.myId && r[5] !== state.myId) this.incoming = true;
@@ -197,10 +199,13 @@ export class Game {
     const me = snap.me;
     if (me && me.id) {
       state.myId = me.id;
-      Object.assign(state.me, { xp: me.xp, need: me.need, lvl: me.lvl, choices: me.ch, pending: me.pend, up: me.up, cdr: me.cdr, cdm: me.cdm, balance: me.bal, staked: !!me.bet });
+      Object.assign(state.me, { xp: me.xp, need: me.need, lvl: me.lvl, choices: me.ch, pending: me.pend, up: me.up, cdr: me.cdr, cdm: me.cdm, balance: me.bal, staked: !!me.bet, overcharge: me.oc || 0, streak: me.st || 0 });
       try { localStorage.setItem(BALANCE_KEY, String(me.bal)); } catch { /* ignore */ }
-      const key = JSON.stringify(me.up);
-      if (key !== this.statsKey) { this.statsKey = key; this.stats = computeStats(me.up); }
+      // Stats follow both the race upgrades and the garage loadout the server confirmed.
+      const info = state.roster.get(me.id);
+      const loadout = info && info.ch ? { ch: info.ch, gun: info.gun, tu: info.tu } : undefined;
+      const key = JSON.stringify([me.up, loadout]);
+      if (key !== this.statsKey) { this.statsKey = key; this.stats = computeStats(me.up, loadout); }
 
       const mine = state.cars.get(me.id);
       const drivable = snap.ph === PHASE.RACE && mine && (mine.flags & CAR_FLAG.ALIVE) && !(mine.flags & CAR_FLAG.FINISHED);
@@ -294,7 +299,7 @@ export class Game {
     if (state.connected) {
       if (state.phase === PHASE.LOBBY) this.lobby.update();
       else if (state.phase === PHASE.RESULTS) this.results.update();
-      else { this.hud.update(speed, !!(car && car.flags & CAR_FLAG.NITRO)); this.updateCenterMessage(car); }
+      else { this.hud.update(speed, !!(car && car.flags & CAR_FLAG.NITRO), this.prediction.active ? this.prediction.body.drift : 0); this.updateCenterMessage(car); }
     }
     this.renderer.render(state, this.buffer, now, dt);
   }
@@ -308,7 +313,7 @@ export class Game {
     if (this.touch) {
       this.touch.show(racing);
       // Handhelds have no trigger finger to spare: fire whenever someone is in the sights.
-      this.input.autoFire = racing && this.findLock(car, WEAPONS.mg.range, WEAPONS.mg.cone * 1.4) !== 0;
+      this.input.autoFire = racing && this.findLock(car, GUNS[this.stats.gun].range, GUNS[this.stats.gun].cone * 1.4) !== 0;
       if (racing) this.touch.setAvailable(state.me.cdr <= 0, (state.me.up.mines || 0) > 0 && state.me.cdm <= 0);
     }
     const lock = state.lockId ? state.roster.get(state.lockId) : null;

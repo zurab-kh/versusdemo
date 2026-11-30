@@ -1,5 +1,5 @@
 import { INPUT } from '../../../shared/constants.js';
-import { WEAPONS } from '../../../shared/combat/weapons.js';
+import { GUNS } from '../../../shared/garage/loadout.js';
 import { clamp, wrapAngle } from '../../../shared/math.js';
 import { findTarget } from '../systems/weapons.js';
 import { applyChoice } from '../systems/progression.js';
@@ -37,7 +37,8 @@ export function botSystem(world, dt) {
     let flags = 0;
     if (!car.finished) {
       if (bend < 0.12 && Math.abs(diff) < 0.08 && car.nitro > 0.6 && car.skill > 0.9) flags |= INPUT.NITRO;
-      if (findTarget(world, car, WEAPONS.mg.range * 0.9, WEAPONS.mg.cone * 1.2)) flags |= INPUT.FIRE;
+      const gun = GUNS[car.stats.gun];
+      if (findTarget(world, car, gun.range * 0.9, gun.cone * 1.2)) flags |= INPUT.FIRE;
       if (car.stats.rocketTier && findTarget(world, car, 90, 0.3)) flags |= INPUT.ROCKET;
       if (car.stats.mineTier && chasedBy(world, car)) flags |= INPUT.MINE;
 

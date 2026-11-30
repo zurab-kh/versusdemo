@@ -1,5 +1,6 @@
 import { CAR_COLORS, CAR_FLAG } from '@shared/constants.js';
 import { lerp } from '@shared/math.js';
+import { CHASSIS } from '@shared/garage/loadout.js';
 import { createCarModel } from './CarModel.js';
 import { Trail } from '../fx/Trail.js';
 
@@ -32,9 +33,11 @@ export class CarViews {
       const info = state.roster.get(car.id);
       if (!info) continue;
       let model = this.models.get(car.id);
-      if (!model || model.colorHex !== CAR_COLORS[info.color]) {
+      const chassis = CHASSIS[info.ch] || CHASSIS.brawler;
+      if (!model || model.colorHex !== CAR_COLORS[info.color] || model.chassis !== chassis) {
         this.remove(car.id);
-        model = createCarModel(this.assets, CAR_COLORS[info.color], info.color);
+        model = createCarModel(this.assets, CAR_COLORS[info.color], chassis.body);
+        model.chassis = chassis;
         model.trails = [new Trail(this.scene), new Trail(this.scene)];
         this.models.set(car.id, model);
         this.scene.add(model.root);
@@ -97,7 +100,7 @@ export class CarViews {
 
       // Tail-light streaks grow with speed and turn into cold blue ribbons on nitro.
       const speed = Math.abs(forward);
-      const strength = boosting ? 1 : Math.max(0, Math.min(0.55, (speed - 22) / 45));
+      const strength = boosting ? 0.9 : Math.max(0, Math.min(0.22, (speed - 30) / 90));
       const [r, g, b] = boosting ? [0.3, 0.75, 1] : [1, 0.1, 0.16];
       model.trails[0].update(bx - fz * 0.8, bz + fx * 0.8, 0.8, r, g, b, strength);
       model.trails[1].update(bx + fz * 0.8, bz - fx * 0.8, 0.8, r, g, b, strength);

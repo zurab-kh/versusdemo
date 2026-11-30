@@ -1,9 +1,12 @@
 import { CAR_COLORS, LAPS } from '@shared/constants.js';
 import { EV } from '@shared/protocol.js';
 import * as THREE from 'three';
+import { GUN_IDS } from '@shared/garage/loadout.js';
 import { t } from './i18n.js';
 import { toast } from '../ui/dom.js';
 
+/** Tracer rounds burn the same warm white for everyone, like the real thing. */
+const TRACER = new THREE.Color(1, 0.82, 0.5);
 const colorCache = new Map();
 const colorOf = (hex) => colorCache.get(hex) || (colorCache.set(hex, new THREE.Color(hex)), colorCache.get(hex));
 
@@ -36,8 +39,10 @@ export class EventRouter {
       switch (e[0]) {
         case EV.SHOT: {
           const info = state.roster.get(e[1]);
-          fx.shot(e[2], e[3], e[4], e[5], colorOf(info ? CAR_COLORS[info.color] : '#ffffff'), e[6] !== 0, e[1] === me);
-          audio.shot(e[1] === me ? 0.8 : this.volume(e[2], e[3]) * 0.6);
+          const gun = GUN_IDS[e[7]] || 'vulcan';
+          fx.shot(e[2], e[3], e[4], e[5], TRACER, e[6] !== 0, e[1] === me, gun);
+          audio.shot(e[1] === me ? 0.8 : this.volume(e[2], e[3]) * 0.6, gun);
+          if (e[1] === me && gun !== 'vulcan') fx.shake = Math.max(fx.shake, gun === 'rail' ? 0.22 : 0.1);
           if (e[1] === me && e[6]) audio.hit();
           break;
         }
@@ -69,13 +74,25 @@ export class EventRouter {
         case EV.PICKUP: {
           const car = state.cars.get(e[1]);
           if (car) fx.pickup(car.x, car.z);
-          if (e[1] === me) { toast(t('repaired'), 'green'); audio.pickup(); }
+          if (e[1] === me) { toast(t(['repaired', 'crateNitro', 'crateOvercharge'][e[3]] || 'repaired'), ['green', 'cyan', 'gold'][e[3]] || 'green'); audio.pickup(); }
           break;
         }
         case EV.LEVEL: {
           const car = state.cars.get(e[1]);
           if (car) fx.levelUp(car.x, car.z);
           if (e[1] === me) { toast(t('levelUp', { n: e[2] }), 'gold'); audio.levelUp(); }
+          break;
+        }
+        case EV.DRIFT: {
+          const car = state.cars.get(e[1]);
+          if (car) fx.nitroKick(car.x, car.z);
+          if (e[1] === me) { toast(t('driftBoost'), 'cyan'); audio.play('nitro', 0.5, 1.25); }
+          break;
+        }
+        case EV.STREAK: {
+          const info = state.roster.get(e[1]);
+          if (e[1] === me) toast(t('streak', { n: e[2] }), 'gold');
+          else if (info && e[2] >= 3) toast(t('bounty', { name: info.name }), 'pink');
           break;
         }
         case EV.UPGRADE:

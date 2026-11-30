@@ -10,7 +10,7 @@ export const isTouchDevice = () => window.matchMedia?.('(pointer: coarse)').matc
  */
 export class TouchControls {
   constructor() {
-    this.state = { left: false, right: false, brake: false, nitro: false, fire: false, rocket: false, mine: false };
+    this.state = { left: false, right: false, brake: false, drift: false, nitro: false, fire: false, rocket: false, mine: false };
     this.root = document.createElement('div');
     this.root.id = 'touch';
     this.root.hidden = true;
@@ -41,6 +41,7 @@ export class TouchControls {
       <div class="pad actions">
         <button class="tbtn" data-key="mine" data-slot="mine">✹<small>${t('touchMine')}</small></button>
         <button class="tbtn" data-key="rocket" data-slot="rocket">➤<small>${t('touchRocket')}</small></button>
+        <button class="tbtn" data-key="drift">⟲<small>${t('touchDrift')}</small></button>
         <button class="tbtn brake" data-key="brake">■<small>${t('touchBrake')}</small></button>
         <button class="tbtn big fire" data-key="fire">⁍<small>${t('touchFire')}</small></button>
         <button class="tbtn big nitro" data-key="nitro">▲<small>${t('nitro')}</small></button>

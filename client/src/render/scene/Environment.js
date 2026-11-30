@@ -1,9 +1,11 @@
 import * as THREE from 'three';
 import { ribbon, span } from './ribbon.js';
+import { litWindowsMask } from '../textures.js';
 
 const SKY_VERT = `varying vec3 vDir; void main(){ vDir = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`;
-// The panorama covers the half of the sky around the sun; the back half reuses its sun-free
-// left and right thirds with a soft cross-fade, so there is one sun and no visible seam.
+// The photographed panorama covers the half of the sky around the sun at its true proportions;
+// the half behind the camera reuses its sun-free stretches with a soft cross-fade, so there is
+// one sun and no visible seam. `sunAngle` is the azimuth of the panorama's centre.
 const SKY_FRAG = `
 varying vec3 vDir;
 uniform sampler2D map;
@@ -15,15 +17,15 @@ void main(){
   float a = atan(d.z, d.x) - sunAngle;
   a = atan(sin(a), cos(a));
   float elev = asin(clamp(d.y, -1.0, 1.0)) / (PI * 0.5);
-  float v = clamp(0.135 + elev * 1.45, 0.0, 0.995);
+  float v = clamp(0.085 + elev * 1.1, 0.0, 0.995);
   vec3 col;
   if (abs(a) <= PI * 0.5) {
     col = pano(a / PI + 0.5, v);
   } else {
     float s = a > 0.0 ? (a - PI * 0.5) / PI : 1.0 - (-a - PI * 0.5) / PI;
-    col = mix(pano(1.0 - 0.6 * s, v), pano(0.6 * (1.0 - s), v), smoothstep(0.3, 0.7, s));
+    col = mix(pano(1.0 - 0.55 * s, v), pano(0.1 * (1.0 - s), v), smoothstep(0.5, 0.95, s));
   }
-  col = mix(vec3(0.03, 0.02, 0.07), col, smoothstep(-0.07, -0.01, elev));
+  col = mix(vec3(0.43, 0.38, 0.4), col, smoothstep(-0.05, 0.0, elev));
   gl_FragColor = vec4(col, 1.0);
 }`;
 
@@ -39,16 +41,16 @@ void main(){
   vec3 r = reflect(view, n);
   float sun = pow(max(dot(r, normalize(sunDir)), 0.0), 60.0);
   float fres = pow(1.0 - max(dot(-view, n), 0.0), 3.0);
-  // Turquoise shallows fade into deep blue; the sunset sky tints grazing angles.
+  // Green-grey shallows fade into deep blue; the evening sky tints grazing angles.
   float out_ = max(0.0, vWorld.z - shoreZ);
-  vec3 shallow = vec3(0.05, 0.62, 0.66), deep = vec3(0.02, 0.12, 0.34), sky = vec3(0.95, 0.42, 0.5);
+  vec3 shallow = vec3(0.07, 0.33, 0.38), deep = vec3(0.02, 0.09, 0.19), sky = vec3(0.92, 0.66, 0.5);
   vec3 col = mix(shallow, deep, smoothstep(0.0, 260.0, out_));
   col = mix(col, sky, fres * 0.7) + vec3(1.0, 0.72, 0.45) * sun * 2.2 + vec3(0.5, 0.9, 0.9) * max(ripple, 0.0) * 0.07;
   // Foam: two soft bands that breathe in and out along the beach.
   float foam = smoothstep(9.0, 0.0, abs(out_ - 5.0 - sin(time * 0.9 + vWorld.x * 0.05) * 4.0)) * (0.55 + 0.45 * sin(vWorld.x * 0.7 + time * 2.0));
   foam += smoothstep(5.0, 0.0, abs(out_ - 20.0 - sin(time * 0.7 + vWorld.x * 0.03 + 2.0) * 6.0)) * 0.35;
   col = mix(col, vec3(1.0), clamp(foam, 0.0, 0.85));
-  col = mix(col, vec3(0.78, 0.4, 0.5), smoothstep(700.0, 2300.0, dist));
+  col = mix(col, vec3(0.72, 0.6, 0.55), smoothstep(700.0, 2300.0, dist));
   gl_FragColor = vec4(col, 1.0);
 }`;
 
@@ -81,18 +83,19 @@ export function buildEnvironment(scene, track, assets) {
   // The ocean lies beyond the coastal highway, on the +Z side of the map.
   const shoreZ = maxZ + 62;
 
-  scene.background = new THREE.Color(0x0a0714);
-  scene.fog = new THREE.FogExp2(0x8a4a6e, 0.0007);
+  scene.background = new THREE.Color(0x6e6166);
+  // Evening haze in the colour of the horizon.
+  scene.fog = new THREE.FogExp2(0xb59a8e, 0.00085);
 
   const sunAngle = Math.PI * 0.58;
-  const sunDir = new THREE.Vector3(Math.cos(sunAngle), 0.42, Math.sin(sunAngle)).normalize();
+  const sunDir = new THREE.Vector3(Math.cos(sunAngle), 0.34, Math.sin(sunAngle)).normalize();
   const skyMap = assets.texture('sky');
   let skyMesh = null;
   if (skyMap) {
     skyMap.wrapS = skyMap.wrapT = THREE.ClampToEdgeWrapping;
     const sky = new THREE.Mesh(
       new THREE.SphereGeometry(2600, 48, 24),
-      new THREE.ShaderMaterial({ vertexShader: SKY_VERT, fragmentShader: SKY_FRAG, uniforms: { map: { value: skyMap }, sunAngle: { value: sunAngle } }, side: THREE.BackSide, depthWrite: false, fog: false }),
+      new THREE.ShaderMaterial({ vertexShader: SKY_VERT, fragmentShader: SKY_FRAG, uniforms: { map: { value: skyMap }, sunAngle: { value: sunAngle + Math.PI * 0.31 } }, side: THREE.BackSide, depthWrite: false, fog: false }),
     );
     sky.position.set(cx, -30, cz);
     sky.renderOrder = -10;
@@ -101,8 +104,8 @@ export function buildEnvironment(scene, track, assets) {
   }
 
   // Golden hour: a warm key light, a rich sky fill and a cool rim from behind.
-  scene.add(new THREE.HemisphereLight(0xb9a8ff, 0x6a4a3a, 1.55));
-  const sun = new THREE.DirectionalLight(0xffb489, 3.1);
+  scene.add(new THREE.HemisphereLight(0xbfd0ea, 0x6b5a4c, 1.15));
+  const sun = new THREE.DirectionalLight(0xffc48e, 3.6);
   sun.position.copy(sunDir).multiplyScalar(400);
   // The shadow camera is a small box that Renderer keeps centred on the action.
   sun.shadow.mapSize.set(2048, 2048);
@@ -110,21 +113,21 @@ export function buildEnvironment(scene, track, assets) {
   sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.6;
   sun.shadow.camera.updateProjectionMatrix();
   scene.add(sun, sun.target);
-  const fill = new THREE.DirectionalLight(0x6fd6ff, 0.9);
+  const fill = new THREE.DirectionalLight(0x9fc0e8, 0.45);
   fill.position.set(-sunDir.x * 300, 220, -sunDir.z * 300);
   scene.add(fill);
 
   const ground = new THREE.Mesh(
     // Subdivided: one giant quad interpolates depth too coarsely and bleeds through the road.
     new THREE.PlaneGeometry(7000, 7000, 56, 56).rotateX(-Math.PI / 2),
-    new THREE.MeshStandardMaterial({ map: assets.tiled('grass', 120), color: 0xb8c8a8, roughness: 0.95, metalness: 0, envMapIntensity: 0.15 }),
+    new THREE.MeshStandardMaterial({ map: assets.tiled('grass', 120), color: 0x9aa58c, roughness: 0.95, metalness: 0, envMapIntensity: 0.15 }),
   );
   ground.position.set(cx, -0.35, cz);
   ground.receiveShadow = true;
   scene.add(ground);
 
   // Paved aprons around the built-up stretches; everywhere else the track runs through grass.
-  const paving = new THREE.MeshStandardMaterial({ map: assets.tiled('dock', 1), color: 0xa7a3bb, roughness: 0.8, metalness: 0.15, envMapIntensity: 0.25, side: THREE.DoubleSide });
+  const paving = new THREE.MeshStandardMaterial({ map: assets.tiled('dock', 1), color: 0xa8a6a4, roughness: 0.8, metalness: 0.1, envMapIntensity: 0.3, side: THREE.DoubleSide });
   for (const zone of track.zones) {
     if (zone.id !== 'downtown' && zone.id !== 'harbor' && zone.id !== 'tunnel') continue;
     const { from, count } = span(zone, -6);
@@ -148,7 +151,7 @@ export function buildEnvironment(scene, track, assets) {
         pos.push(ex, -0.12, ez, ex, -0.12, shoreZ + 8);
         uv.push(ex / 34, ez / 34, ex / 34, (shoreZ + 8) / 34);
       }, from, count),
-      new THREE.MeshStandardMaterial({ map: sandMap, color: 0xd9c9d6, roughness: 0.95, side: THREE.DoubleSide }),
+      new THREE.MeshStandardMaterial({ map: sandMap, color: 0xdcd2c4, roughness: 0.95, side: THREE.DoubleSide }),
     );
     scene.add(beach);
   }
@@ -190,7 +193,9 @@ export function buildEnvironment(scene, track, assets) {
       if (h > 55 && dist < 190) roofs.push({ x, z, h, toX: track.px[i] - x, toZ: track.pz[i] - z, index: i });
     }
   }
-  const roofMaterial = new THREE.MeshBasicMaterial({ color: 0x0a0a14, side: THREE.DoubleSide });
+  const roofMaterial = new THREE.MeshStandardMaterial({ color: 0x2a2b30, roughness: 0.9, side: THREE.DoubleSide });
+  // Glass curtain wall for the towers, weathered concrete for the housing blocks.
+  const surface = { facadeA: { roughness: 0.2, metalness: 0.55, envMapIntensity: 1.1 }, facadeB: { roughness: 0.85, metalness: 0, envMapIntensity: 0.3 } };
   for (const kind of kinds) {
     if (!kind.pos.length) continue;
     const walls = new THREE.BufferGeometry();
@@ -198,10 +203,14 @@ export function buildEnvironment(scene, track, assets) {
     walls.setAttribute('uv', new THREE.Float32BufferAttribute(kind.uv, 2));
     walls.setIndex(kind.idx);
     const map = assets.tiled(kind.map, 1);
-    scene.add(new THREE.Mesh(walls, new THREE.MeshBasicMaterial({ map, color: map ? 0xe6dcea : 0x1c1830, side: THREE.DoubleSide })));
+    walls.computeVertexNormals();
+    // Lit by the sun and sky like everything else; only the occupied windows give off light.
+    const glow = map ? litWindowsMask(map) : null;
+    scene.add(new THREE.Mesh(walls, new THREE.MeshStandardMaterial({ map, color: map ? 0xffffff : 0x3a3d48, emissiveMap: glow, emissive: glow ? 0xffe2b8 : 0x000000, emissiveIntensity: 1.5, side: THREE.DoubleSide, ...surface[kind.map] })));
     const roofs = new THREE.BufferGeometry();
     roofs.setAttribute('position', new THREE.Float32BufferAttribute(kind.roofPos, 3));
     roofs.setIndex(kind.roofIdx);
+    roofs.computeVertexNormals();
     scene.add(new THREE.Mesh(roofs, roofMaterial));
   }
 
@@ -230,11 +239,11 @@ export function buildEnvironment(scene, track, assets) {
 
   return {
     center: new THREE.Vector3(cx, 0, cz),
-    shoreZ, sunDir, sun, islands: island,
+    shoreZ, sunDir, sun, fill, islands: island,
     /** Tall towers close to the road: places for rooftop signs and searchlights. */
     roofs,
     /** Where the painted sun sits in the sky (lower than the key light, which is raised for shadows). */
-    sunVisual: new THREE.Vector3(Math.cos(sunAngle), 0.105, Math.sin(sunAngle)).normalize(),
+    sunVisual: new THREE.Vector3(Math.cos(sunAngle), 0.075, Math.sin(sunAngle)).normalize(),
     /**
      * Image-based lighting from the game's own sky: the dome is rendered into a cube map once,
      * so paint, glass and wet asphalt reflect the actual sunset instead of a studio box.
