@@ -23,7 +23,7 @@ export default {
   hull: 'Корпус', shield: 'Щит', nitro: 'Нитро',
   locked: 'ЦЕЛЬ ЗАХВАЧЕНА', incoming: 'РАКЕТА!', noTarget: 'нет цели',
   quality_low: 'Графика: низкая', quality_medium: 'Графика: средняя', quality_high: 'Графика: высокая', ctlQuality: 'Качество графики',
-  rotate: 'Поверните устройство горизонтально', touchLeft: 'Влево', touchRight: 'Вправо', touchBrake: 'Тормоз', touchRocket: 'Ракета', touchMine: 'Мина',
+  rotate: 'Поверните устройство горизонтально', touchLeft: 'Влево', touchRight: 'Вправо', touchBrake: 'Тормоз', touchFire: 'Огонь', touchRocket: 'Ракета', touchMine: 'Мина',
   go: 'СТАРТ!', lapN: 'Круг {n}', finalLap: 'Последний круг!', levelUp: 'Уровень {n}!', chooseUpgrade: 'Выберите улучшение',
   wrecked: 'Уничтожен', wreckedBy: 'Вас уничтожил {name}', respawning: 'Возрождение…', youKilled: 'Уничтожен {name}  +XP',
   finished: 'Финиш — P{place}!', repaired: 'Ремонт',

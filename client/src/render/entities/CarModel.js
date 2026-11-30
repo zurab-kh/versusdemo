@@ -55,9 +55,14 @@ export function createCarModel(assets, colorHex, colorIndex) {
   if (source) {
     source.traverse((node) => {
       if (!node.isMesh) return;
-      node.material = node.material.clone();
+      // Showroom paint: the generated PBR maps under a glossy clear coat.
+      const base = node.material;
+      node.material = new THREE.MeshPhysicalMaterial({
+        map: base.map, normalMap: base.normalMap, roughnessMap: base.roughnessMap, metalnessMap: base.metalnessMap,
+        roughness: base.roughness, metalness: base.metalness, clearcoat: 0.75, clearcoatRoughness: 0.18,
+      });
       node.material.color.copy(tint);
-      node.material.envMapIntensity = 1.35;
+      node.material.envMapIntensity = 1.2;
       node.material.emissive = new THREE.Color(0, 0, 0);
       node.castShadow = true;
       paints.push(node.material);
@@ -122,6 +127,10 @@ export function createCarModel(assets, colorHex, colorIndex) {
     return sprite;
   };
   const lamps = [lamp(0xfff0c8, fw * 0.36, 1.5), lamp(0xff2038, -fw * 0.36, 1.7)];
+  // Headlight pool thrown onto the road ahead.
+  const beam = flat(glowTex, 0xffe2b0, 0.3, THREE.AdditiveBlending, 15, 7, 0.07);
+  beam.position.x = fw * 0.36 + 6.5;
+  root.add(beam);
 
   const label = createLabel();
   const plate = new THREE.Sprite(new THREE.SpriteMaterial({ map: label.texture, transparent: true, depthWrite: false, depthTest: false }));
@@ -131,7 +140,7 @@ export function createCarModel(assets, colorHex, colorIndex) {
   root.add(plate);
 
   return {
-    root, body, flash, jets, coil, shield, glow, lamps, plate, label, paints, tint, color, colorHex, spec,
+    root, body, flash, jets, coil, shield, glow, beam, lamps, plate, label, paints, tint, color, colorHex, spec,
     tail: fw * 0.36, roll: 0, pitch: 0, lastForward: 0, hit: 0, wrecked: false, boosting: false, trails: null,
   };
 }

@@ -57,6 +57,10 @@ export class CarViews {
       const accel = dt > 0 ? (forward - model.lastForward) / dt : 0;
       model.lastForward = forward;
       model.pitch = lerp(model.pitch, Math.max(-0.05, Math.min(0.05, accel * 0.0016)), k);
+      // Brake lights flare when the car is shedding speed.
+      const braking = accel < -9 && forward > 4;
+      model.lamps[1].scale.set(braking ? 5.2 : 3.06, braking ? 2.6 : 1.7, 1);
+      model.lamps[1].material.opacity = braking ? 1 : 0.7;
       model.body.rotation.x = model.roll;
       model.body.rotation.z = model.pitch;
       model.body.position.y = Math.abs(forward) > 4 ? Math.sin(time * 31 + car.id) * 0.018 : 0;
@@ -108,7 +112,7 @@ export class CarViews {
     if (!model.wrecked) {
       model.wrecked = true;
       for (const paint of model.paints) { paint.color.setRGB(0.07, 0.06, 0.06); paint.emissive.setRGB(0, 0, 0); }
-      for (const part of [model.glow, model.plate, model.jets, model.flash, model.shield, model.coil, ...model.lamps]) part.visible = false;
+      for (const part of [model.glow, model.beam, model.plate, model.jets, model.flash, model.shield, model.coil, ...model.lamps]) part.visible = false;
       model.trails.forEach((trail) => trail.reset());
       model.body.rotation.set(0.12, 0, -0.06);
     }
@@ -119,7 +123,7 @@ export class CarViews {
   restore(model) {
     model.wrecked = false;
     for (const paint of model.paints) paint.color.copy(model.tint);
-    for (const part of [model.glow, ...model.lamps]) part.visible = true;
+    for (const part of [model.glow, model.beam, ...model.lamps]) part.visible = true;
     model.trails.forEach((trail) => trail.reset());
   }
 
@@ -131,7 +135,13 @@ export class CarViews {
       }
     }
     // Tyre smoke when the rear steps out.
-    if (Math.abs(slip) > 7 && Math.abs(forward) > 10) {
+    const sliding = Math.abs(slip) > 7 && Math.abs(forward) > 10;
+    for (const side of [0.95, -0.95]) {
+      const key = car.id * 2 + (side > 0 ? 1 : 0);
+      if (sliding) this.effects.skids.mark(key, car.x - fx * 1.5 - fz * side, car.z - fz * 1.5 + fx * side);
+      else this.effects.skids.lift(key);
+    }
+    if (sliding) {
       for (const side of [1.1, -1.1]) {
         smoke.spawn(car.x - fx * 1.5 - fz * side, 0.4, car.z - fz * 1.5 + fx * side, (Math.random() - 0.5) * 3, 1 + Math.random() * 1.5, (Math.random() - 0.5) * 3, 0.7, 1.5, 0.62, 0.62, 0.66, 1.2, -0.6, 1.5, (Math.random() - 0.5) * 2);
       }

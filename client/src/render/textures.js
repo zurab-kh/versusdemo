@@ -23,6 +23,31 @@ export function laneTexture() {
   return tex;
 }
 
+/**
+ * Wetness mask for the road (used as a roughness map): dark blobs are standing water that
+ * mirrors the sky, the lighter base is damp asphalt.
+ */
+export function puddleTexture() {
+  const tex = canvas(512, 512, (g, w, h) => {
+    g.fillStyle = 'rgb(150,150,150)'; g.fillRect(0, 0, w, h);
+    let seed = 91;
+    const rand = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+    for (let i = 0; i < 46; i++) {
+      const x = rand() * w, y = rand() * h, r = 18 + rand() * 60;
+      // Draw each blob at its wrapped positions too, so the mask tiles without seams.
+      for (const ox of [-w, 0, w]) for (const oy of [-h, 0, h]) {
+        const grad = g.createRadialGradient(x + ox, y + oy, r * 0.25, x + ox, y + oy, r);
+        grad.addColorStop(0, 'rgba(22,22,22,0.95)'); grad.addColorStop(1, 'rgba(22,22,22,0)');
+        g.fillStyle = grad;
+        g.beginPath(); g.ellipse(x + ox, y + oy, r, r * (0.45 + rand() * 0.4), rand() * 3.14, 0, 6.283); g.fill();
+      }
+    }
+  });
+  tex.colorSpace = THREE.NoColorSpace;
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  return tex;
+}
+
 /** Red and white kerb blocks, repeated along the track edge. */
 export function kerbTexture() {
   const tex = canvas(32, 64, (g, w, h) => {

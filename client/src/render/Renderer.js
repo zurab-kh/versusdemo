@@ -14,16 +14,44 @@ import { Pickups } from './entities/Pickups.js';
 import { Effects } from './fx/Effects.js';
 import { ChaseCamera } from './ChaseCamera.js';
 import { Quality } from './Quality.js';
+import { SunFlare } from './fx/SunFlare.js';
+import { buildNightlife } from './scene/Nightlife.js';
 
 /**
  * Owns the WebGL context, scene graph and post-processing. It is told what to draw each frame;
  * it never reads the network or input directly.
  */
-/** Final grade: a saturation and contrast lift for a juicy image, plus soft darkened corners. */
-const VIGNETTE = {
-  uniforms: { tDiffuse: { value: null } },
+/**
+ * Final pass: radial speed blur, a trace of lens fringing, saturation lift, teal-and-orange
+ * split toning, vignette and film grain. One full-screen shader instead of five.
+ */
+const FINISH = {
+  uniforms: { tDiffuse: { value: null }, uBlur: { value: 0 }, uTime: { value: 0 } },
   vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-  fragmentShader: 'uniform sampler2D tDiffuse; varying vec2 vUv; void main(){ vec4 c = texture2D(tDiffuse, vUv); float l = dot(c.rgb, vec3(0.2126, 0.7152, 0.0722)); c.rgb = mix(vec3(l), c.rgb, 1.24); c.rgb = c.rgb * (1.0 + 0.12 * (c.rgb - l)); vec2 d = vUv - 0.5; c.rgb *= 1.0 - smoothstep(0.34, 0.95, dot(d, d) * 2.2) * 0.42; gl_FragColor = c; }',
+  fragmentShader: `
+    uniform sampler2D tDiffuse; uniform float uBlur; uniform float uTime; varying vec2 vUv;
+    void main(){
+      vec2 d = vUv - vec2(0.5, 0.46);
+      float r2 = dot(d, d);
+      vec3 c;
+      if (uBlur > 0.01) {
+        float amount = uBlur * 0.05 * smoothstep(0.1, 0.62, sqrt(r2));
+        vec3 sum = vec3(0.0);
+        for (int i = 0; i < 7; i++) sum += texture2D(tDiffuse, vUv - d * amount * (float(i) / 6.0)).rgb;
+        c = sum / 7.0;
+      } else {
+        c = texture2D(tDiffuse, vUv).rgb;
+      }
+      float fringe = (0.006 + uBlur * 0.014) * r2;
+      c.r = mix(c.r, texture2D(tDiffuse, vUv + d * fringe).r, 0.65);
+      c.b = mix(c.b, texture2D(tDiffuse, vUv - d * fringe).b, 0.65);
+      float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
+      c = mix(vec3(l), c, 1.22);
+      c += mix(vec3(-0.014, 0.006, 0.022), vec3(0.022, 0.008, -0.016), smoothstep(0.15, 0.85, l));
+      c *= 1.0 - smoothstep(0.34, 0.95, r2 * 2.2) * 0.45;
+      c += (fract(sin(dot(vUv + fract(uTime), vec2(12.9898, 78.233))) * 43758.5453) - 0.5) * 0.012;
+      gl_FragColor = vec4(max(c, 0.0), 1.0);
+    }`,
 };
 
 export class Renderer {
@@ -31,7 +59,7 @@ export class Renderer {
     this.canvas = canvas;
     this.gl = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
     this.gl.toneMapping = THREE.ACESFilmicToneMapping;
-    this.gl.toneMappingExposure = 1.12;
+    this.gl.toneMappingExposure = 1.3;
     this.gl.shadowMap.type = THREE.PCFSoftShadowMap;
 
     this.scene = new THREE.Scene();
@@ -39,10 +67,15 @@ export class Renderer {
     const pmrem = new THREE.PMREMGenerator(this.gl);
     this.scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
     this.scene.environmentIntensity = 0.75;
+    this.speedBlur = 0;
 
     this.world = buildEnvironment(this.scene, track, assets);
+    const skyLight = this.world.bakeEnvironment(this.gl);
+    if (skyLight) { this.scene.environment = skyLight; this.scene.environmentIntensity = 1.25; }
+    this.flare = new SunFlare(this.scene, this.world);
     this.road = buildTrackMesh(this.scene, track, assets);
     this.scenery = buildScenery(this.scene, track, assets, this.world);
+    this.nightlife = buildNightlife(this.scene, track, assets, this.world);
     this.effects = new Effects(this.scene, assets);
     this.cars = new CarViews(this.scene, this.effects, assets);
     this.projectiles = new Projectiles(this.scene, this.effects, assets);
@@ -82,7 +115,8 @@ export class Renderer {
       this.bloom = new UnrealBloomPass(new THREE.Vector2(1, 1), 0.42, 0.5, 0.92);
       this.composer.addPass(this.bloom);
     }
-    if (preset.vignette) this.composer.addPass(new ShaderPass(VIGNETTE));
+    this.finish = preset.vignette ? new ShaderPass(FINISH) : null;
+    if (this.finish) this.composer.addPass(this.finish);
     this.composer.addPass(new OutputPass());
     this.resize();
   }
@@ -99,6 +133,9 @@ export class Renderer {
     this.camera.updateProjectionMatrix();
     this.effects.setViewport(h * this.pixelRatio);
   }
+
+  /** 0..1: how hard the radial speed blur pulls (boosting, top speed). */
+  setSpeedBlur(amount) { this.speedBlur += (Math.min(1, amount) - this.speedBlur) * 0.12; }
 
   /** Rocket lock marker over the car the next rocket will chase. */
   updateReticle(state, time) {
@@ -129,8 +166,11 @@ export class Renderer {
     this.world.update(now, this.camera);
     this.road.update(now);
     this.scenery.update(now);
+    this.nightlife.update(now);
     this.effects.update(dt, this.camera);
     this.updateReticle(state, now);
+    this.flare.update(this.camera);
+    if (this.finish) { this.finish.uniforms.uBlur.value = this.speedBlur; this.finish.uniforms.uTime.value = now; }
     this.composer.render(dt);
     this.quality.sample(dt);
   }

@@ -10,6 +10,7 @@ export const TEXTURES = {
   asphalt: 'asphalt.jpg', dock: 'dock.jpg', sand: 'sand.jpg', grass: 'grass.jpg', cliff: 'cliff.jpg',
   facadeA: 'facade-a.jpg', facadeB: 'facade-b.jpg', sky: 'sky.jpg',
   billboardWreckline: 'billboard-wreckline.jpg', billboardKyneta: 'billboard-kyneta.jpg',
+  signNeonBay: 'sign-neonbay.jpg', signTurbo: 'sign-turbo.jpg', signKyneta: 'sign-kyneta.jpg',
   // Effect sprites: smoke and scorch are greyscale masks, the rest are drawn on black for additive blending.
   vfxSmoke: 'vfx-smoke.png', vfxFire: 'vfx-fire.jpg', vfxMuzzle: 'vfx-muzzle.jpg', vfxScorch: 'vfx-scorch.png', vfxJet: 'vfx-jet.jpg',
 };

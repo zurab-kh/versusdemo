@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { SkidMarks } from './SkidMarks.js';
 import { Particles } from './Particles.js';
 import { Streaks } from './Streaks.js';
 import { Debris } from './Debris.js';
@@ -17,6 +18,7 @@ export class Effects {
     this.smoke = new Particles(scene, { capacity: 900, mode: 'smoke', texture: assets.texture('vfxSmoke') });
     this.streaks = new Streaks(scene);
     this.debris = new Debris(scene, assets.texture('vfxScorch'));
+    this.skids = new SkidMarks(scene);
     this.shake = 0;
     /** 0..1 white-out requested by a close blast; the HUD fades it. */
     this.flash = 0;

@@ -87,6 +87,7 @@ export function buildEnvironment(scene, track, assets) {
   const sunAngle = Math.PI * 0.58;
   const sunDir = new THREE.Vector3(Math.cos(sunAngle), 0.42, Math.sin(sunAngle)).normalize();
   const skyMap = assets.texture('sky');
+  let skyMesh = null;
   if (skyMap) {
     skyMap.wrapS = skyMap.wrapT = THREE.ClampToEdgeWrapping;
     const sky = new THREE.Mesh(
@@ -96,6 +97,7 @@ export function buildEnvironment(scene, track, assets) {
     sky.position.set(cx, -30, cz);
     sky.renderOrder = -10;
     scene.add(sky);
+    skyMesh = sky;
   }
 
   // Golden hour: a warm key light, a rich sky fill and a cool rim from behind.
@@ -161,6 +163,7 @@ export function buildEnvironment(scene, track, assets) {
   // City blocks: every tower is a box in one merged mesh per facade, so the skyline costs
   // a handful of draw calls. Towers never stand on the road, the beach or the water.
   const near = {};
+  const roofs = [];
   const kinds = [
     { pos: [], uv: [], idx: [], roofPos: [], roofIdx: [], map: 'facadeA' },
     { pos: [], uv: [], idx: [], roofPos: [], roofIdx: [], map: 'facadeB' },
@@ -184,6 +187,7 @@ export function buildEnvironment(scene, track, assets) {
       const tall = downtown ? 60 + rand() * 120 : 22 + rand() * 46;
       const h = tall * (dist < 90 ? 0.75 : 1) + (rand() < 0.07 ? 90 : 0);
       box(kinds[rand() < (downtown ? 0.7 : 0.3) ? 0 : 1], x, z, w, d, h, (rand() - 0.5) * 0.5, 22);
+      if (h > 55 && dist < 190) roofs.push({ x, z, h, toX: track.px[i] - x, toZ: track.pz[i] - z, index: i });
     }
   }
   const roofMaterial = new THREE.MeshBasicMaterial({ color: 0x0a0a14, side: THREE.DoubleSide });
@@ -227,6 +231,27 @@ export function buildEnvironment(scene, track, assets) {
   return {
     center: new THREE.Vector3(cx, 0, cz),
     shoreZ, sunDir, sun, islands: island,
+    /** Tall towers close to the road: places for rooftop signs and searchlights. */
+    roofs,
+    /** Where the painted sun sits in the sky (lower than the key light, which is raised for shadows). */
+    sunVisual: new THREE.Vector3(Math.cos(sunAngle), 0.105, Math.sin(sunAngle)).normalize(),
+    /**
+     * Image-based lighting from the game's own sky: the dome is rendered into a cube map once,
+     * so paint, glass and wet asphalt reflect the actual sunset instead of a studio box.
+     */
+    bakeEnvironment(renderer) {
+      if (!skyMesh) return null;
+      const target = new THREE.WebGLCubeRenderTarget(256, { type: THREE.HalfFloatType });
+      const probe = new THREE.CubeCamera(1, 6000, target);
+      const stage = new THREE.Scene();
+      const dome = new THREE.Mesh(skyMesh.geometry, skyMesh.material);
+      stage.add(dome);
+      probe.update(renderer, stage);
+      const pmrem = new THREE.PMREMGenerator(renderer);
+      const map = pmrem.fromCubemap(target.texture).texture;
+      target.dispose(); pmrem.dispose();
+      return map;
+    },
     update(time, camera) {
       water.material.uniforms.time.value = time;
       water.material.uniforms.eye.value.copy(camera.position);

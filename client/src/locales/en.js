@@ -23,7 +23,7 @@ export default {
   hull: 'Hull', shield: 'Shield', nitro: 'Nitro',
   locked: 'TARGET LOCKED', incoming: 'MISSILE!', noTarget: 'no target',
   quality_low: 'Graphics: low', quality_medium: 'Graphics: medium', quality_high: 'Graphics: high', ctlQuality: 'Graphics quality',
-  rotate: 'Rotate your device to landscape', touchLeft: 'Left', touchRight: 'Right', touchBrake: 'Brake', touchRocket: 'Rocket', touchMine: 'Mine',
+  rotate: 'Rotate your device to landscape', touchLeft: 'Left', touchRight: 'Right', touchBrake: 'Brake', touchFire: 'Fire', touchRocket: 'Rocket', touchMine: 'Mine',
   go: 'GO!', lapN: 'Lap {n}', finalLap: 'Final lap!', levelUp: 'Level {n}!', chooseUpgrade: 'Choose an upgrade',
   wrecked: 'Wrecked', wreckedBy: 'Wrecked by {name}', respawning: 'Respawning…', youKilled: 'You wrecked {name}  +XP',
   finished: 'Finished P{place}!', repaired: 'Repaired',

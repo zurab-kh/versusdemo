@@ -4,13 +4,13 @@ import { t, onLangChange } from '../core/i18n.js';
 export const isTouchDevice = () => window.matchMedia?.('(pointer: coarse)').matches || 'ontouchstart' in window;
 
 /**
- * On-screen driving controls for phones and tablets. The car accelerates by itself and the
- * machine gun fires on its own when an enemy is in the sights, so two thumbs are enough:
- * left thumb steers, right thumb brakes, boosts and launches.
+ * On-screen driving controls for phones and tablets. The car accelerates by itself, so two
+ * thumbs are enough: left thumb steers, right thumb fires, boosts, brakes and launches. The
+ * machine gun also opens up on its own when an enemy sits in the sights.
  */
 export class TouchControls {
   constructor() {
-    this.state = { left: false, right: false, brake: false, nitro: false, rocket: false, mine: false };
+    this.state = { left: false, right: false, brake: false, nitro: false, fire: false, rocket: false, mine: false };
     this.root = document.createElement('div');
     this.root.id = 'touch';
     this.root.hidden = true;
@@ -42,6 +42,7 @@ export class TouchControls {
         <button class="tbtn" data-key="mine" data-slot="mine">✹<small>${t('touchMine')}</small></button>
         <button class="tbtn" data-key="rocket" data-slot="rocket">➤<small>${t('touchRocket')}</small></button>
         <button class="tbtn brake" data-key="brake">■<small>${t('touchBrake')}</small></button>
+        <button class="tbtn big fire" data-key="fire">⁍<small>${t('touchFire')}</small></button>
         <button class="tbtn big nitro" data-key="nitro">▲<small>${t('nitro')}</small></button>
       </div>`;
   }

@@ -319,6 +319,9 @@ export class Game {
     }
     const surge = racing && this.prediction.active && (this.prediction.body.boosting || this.prediction.body.pad > 0);
     hud.screenFx(surge ? 1 : 0, fx.flash);
+    // Radial speed blur: a hint at full speed, strong while boosting.
+    const speedRatio = car ? Math.hypot(car.vx, car.vz) / this.stats.maxSpeed : 0;
+    this.renderer.setSpeedBlur(racing ? (surge ? 1 : Math.max(0, speedRatio - 0.7) * 1.1) : 0);
   }
 
   /** Mirrors the server's rocket targeting so the reticle shows what a launch will chase. */
@@ -364,13 +367,14 @@ export class Game {
     this.events.setFocus(car.x, car.z);
     const alive = (car.flags & CAR_FLAG.ALIVE) !== 0;
     if (state.phase === PHASE.LOBBY) chase.orbit(car.x, car.z, 26, 9, 0.18, dt);
+    else if (state.phase === PHASE.COUNTDOWN) chase.flyIn(car.x, car.z, car.h, 1 - Math.min(1, state.timer / 4), dt);
     else if (state.phase === PHASE.RESULTS) {
       const winner = state.cars.get(state.results?.winner) || car;
       chase.orbit(winner.x, winner.z, 15, 6, 0.4, dt);
     } else if (!alive) chase.orbit(car.x, car.z, 18, 8, 0.5, dt);
     else {
       const speed = Math.hypot(car.vx, car.vz);
-      chase.follow(car.x, car.z, car.h, Math.min(1.3, speed / this.stats.maxSpeed), (car.flags & CAR_FLAG.NITRO) !== 0, shake, dt);
+      chase.follow(car.x, car.z, car.h, Math.min(1.3, speed / this.stats.maxSpeed), (car.flags & CAR_FLAG.NITRO) !== 0, shake, dt, car.steer);
     }
   }
 }

@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { checkerTexture, chevronTexture, kerbTexture, laneTexture } from '../textures.js';
+import { checkerTexture, chevronTexture, glowTexture, kerbTexture, laneTexture, puddleTexture } from '../textures.js';
 import { ribbon } from './ribbon.js';
 
 /** Barrier neon per zone: [left, right]. */
@@ -15,12 +15,20 @@ const neonOf = (track, k, side) => new THREE.Color((ZONE_NEON[track.zoneAt(k).id
 /** Road surface, lane paint, glowing barriers, light pylons, boost strips and the start gate. */
 export function buildTrackMesh(scene, track, assets) {
   const asphalt = assets.tiled('asphalt', 1);
+  // Rain-slick asphalt: a second UV set lays a puddle mask over the world, so wet patches
+  // mirror the sunset while the rest stays a damp sheen.
+  const worldUv = [];
+  const roadGeometry = ribbon(track, ({ x, z, nx, nz, hw, dist }, pos, uv) => {
+    pos.push(x + nx * hw, 0, z + nz * hw, x - nx * hw, 0, z - nz * hw);
+    uv.push(-hw / 14, dist / 14, hw / 14, dist / 14);
+    worldUv.push((x + nx * hw) / 95, (z + nz * hw) / 95, (x - nx * hw) / 95, (z - nz * hw) / 95);
+  });
+  roadGeometry.setAttribute('uv1', new THREE.Float32BufferAttribute(worldUv, 2));
+  const wet = puddleTexture();
+  wet.channel = 1;
   const road = new THREE.Mesh(
-    ribbon(track, ({ x, z, nx, nz, hw, dist }, pos, uv) => {
-      pos.push(x + nx * hw, 0, z + nz * hw, x - nx * hw, 0, z - nz * hw);
-      uv.push(-hw / 14, dist / 14, hw / 14, dist / 14);
-    }),
-    new THREE.MeshStandardMaterial({ map: asphalt, color: asphalt ? 0xa9a9b8 : 0x15161f, roughness: 0.66, metalness: 0.2, envMapIntensity: 0.3, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 }),
+    roadGeometry,
+    new THREE.MeshStandardMaterial({ map: asphalt, color: asphalt ? 0x9c9cab : 0x15161f, roughness: 1, roughnessMap: wet, metalness: 0.05, envMapIntensity: 1.25, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 }),
   );
   road.receiveShadow = true;
   scene.add(road);
@@ -67,6 +75,17 @@ export function buildTrackMesh(scene, track, assets) {
   const every = 14, max = Math.floor(track.n / every) * 2;
   const pylons = new THREE.InstancedMesh(new THREE.BoxGeometry(0.35, 7, 0.35).translate(0, 3.5, 0), new THREE.MeshBasicMaterial({ color: 0x191b30 }), max);
   const lamps = new THREE.InstancedMesh(new THREE.BoxGeometry(2.6, 0.3, 0.6), new THREE.MeshBasicMaterial(), max);
+  // Each lamp throws a soft cone and a pool of its colour onto the wet road.
+  const additive = { transparent: true, blending: THREE.AdditiveBlending, depthWrite: false };
+  const pools = new THREE.InstancedMesh(new THREE.PlaneGeometry(15, 15).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: glowTexture(), opacity: 0.34, ...additive }), max);
+  // The cone is brightest at the lamp and fades to nothing at the road (vertex colours).
+  const coneGeometry = new THREE.CylinderGeometry(0.25, 3.6, 6.8, 18, 1, true).translate(0, -3.4, 0);
+  const coneFade = [];
+  for (let v = 0; v < coneGeometry.attributes.position.count; v++) { const f = coneGeometry.attributes.position.getY(v) > -1 ? 1 : 0; coneFade.push(f, f, f); }
+  coneGeometry.setAttribute('color', new THREE.Float32BufferAttribute(coneFade, 3));
+  const cones = new THREE.InstancedMesh(coneGeometry, new THREE.MeshBasicMaterial({ opacity: 0.055, vertexColors: true, side: THREE.DoubleSide, ...additive }), max);
+  pools.renderOrder = 2; cones.renderOrder = 3;
+  const flatQ = new THREE.Quaternion();
   const m = new THREE.Matrix4(), q = new THREE.Quaternion(), one = new THREE.Vector3(1, 1, 1), p = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);
   let n = 0;
   for (let i = 0; i < track.n - every + 1; i += every) {
@@ -80,12 +99,17 @@ export function buildTrackMesh(scene, track, assets) {
       p.set(track.px[i] + nx * (hw + 0.1), 7, track.pz[i] + nz * (hw + 0.1));
       lamps.setMatrixAt(n, m.compose(p, q, one));
       lamps.setColorAt(n, neonOf(track, i, side).multiplyScalar(0.8));
+      const glow = neonOf(track, i, side).lerp(new THREE.Color(0xffffff), 0.25);
+      p.set(track.px[i] + nx * (hw - 2.6), 0.06, track.pz[i] + nz * (hw - 2.6));
+      pools.setMatrixAt(n, m.compose(p, flatQ, one)); pools.setColorAt(n, glow);
+      p.y = 6.9;
+      cones.setMatrixAt(n, m.compose(p.set(track.px[i] + nx * (hw - 0.6), 6.9, track.pz[i] + nz * (hw - 0.6)), flatQ, one)); cones.setColorAt(n, glow);
       n++;
     }
   }
-  pylons.count = lamps.count = n;
-  pylons.computeBoundingSphere(); lamps.computeBoundingSphere();
-  scene.add(pylons, lamps);
+  pylons.count = lamps.count = pools.count = cones.count = n;
+  for (const mesh of [pylons, lamps, pools, cones]) mesh.computeBoundingSphere();
+  scene.add(pylons, lamps, pools, cones);
 
   // Boost strips: glowing chevrons that pulse (see `update`).
   const chevrons = chevronTexture();

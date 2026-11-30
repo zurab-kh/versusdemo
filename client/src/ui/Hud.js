@@ -37,7 +37,7 @@ export class Hud {
       </div>
       <div class="xp panel"><span class="lvl num" data-el="lvl"></span><div class="bar xpbar"><i data-el="xp"></i></div><span class="eyebrow num" data-el="xpText"></span></div>
       <div class="minimap panel"><canvas data-el="map"></canvas></div>
-      <div class="speedo" data-el="speedo"><div class="v num" data-el="speed">0</div><div class="u" data-l="kmh"></div></div>`;
+      <div class="speedo" data-el="speedo"><svg class="dial" viewBox="0 0 120 120" aria-hidden="true"><defs><linearGradient id="dial-grad" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#22e1ff"/><stop offset="0.6" stop-color="#b06bff"/><stop offset="1" stop-color="#ff3d81"/></linearGradient></defs><circle class="rail" cx="60" cy="60" r="52"/><circle class="fill" data-el="dial" cx="60" cy="60" r="52"/></svg><div class="v num" data-el="speed">0</div><div class="u" data-l="kmh"></div></div>`;
     this.el = Object.fromEntries([...root.querySelectorAll('[data-el]')].map((n) => [n.dataset.el, n]));
     this.labels = [...root.querySelectorAll('[data-l]')];
     this.minimap = new Minimap(this.el.map, track);
@@ -93,6 +93,9 @@ export class Hud {
     this.frame++;
 
     setText(el.speed, String(Math.round(speed * 3.6)));
+    // 270° dial, full at 260 km/h.
+    const arc = Math.round(Math.min(1, (speed * 3.6) / 260) * 245);
+    if (arc !== this.arc) { this.arc = arc; el.dial.style.strokeDasharray = arc + ' 327'; }
     el.speedo.classList.toggle('boost', boosting);
     el.hp.style.width = Math.max(0, (car.hp / info.maxHp) * 100) + '%';
     setText(el.hpText, Math.max(0, car.hp) + ' / ' + info.maxHp);

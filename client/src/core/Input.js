@@ -51,7 +51,7 @@ export class Input {
     this.steer += Math.max(-rate * dt, Math.min(rate * dt, want - this.steer));
 
     let f = 0;
-    if (h.has('Space') || this.mouseFire || (pad && this.autoFire)) f |= INPUT.FIRE;
+    if (h.has('Space') || this.mouseFire || pad?.fire || (pad && this.autoFire)) f |= INPUT.FIRE;
     if (h.has('ShiftLeft') || h.has('ShiftRight') || pad?.nitro) f |= INPUT.NITRO;
     if (h.has('ControlLeft') || h.has('KeyF')) f |= INPUT.HANDBRAKE;
     if (h.has('KeyE') || pad?.rocket) f |= INPUT.ROCKET;
