@@ -42,7 +42,7 @@ export function resetCarForMatch(car) {
   car.xp = 0; car.level = 1; car.pending = 0; car.choices = null;
   car.kills = 0; car.deaths = 0; car.damage = 0;
   car.lapsDone = 0; car.place = 0; car.finished = false; car.finishTime = 0;
-  car.vx = car.vz = 0; car.nitro = 1; car.pad = 0; car.drift = 0; car.wallHit = 0; car.boosting = false;
+  car.vx = car.vz = 0; car.nitro = 1; car.pad = 0; car.drift = 0; car.y = 0; car.vy = 0; car.wallHit = 0; car.boosting = false;
   car.queue.length = 0; car.budget = 0; car.idle = 0;
   car.input.th = car.input.st = car.input.f = 0;
 }

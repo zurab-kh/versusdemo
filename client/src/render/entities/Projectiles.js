@@ -25,8 +25,21 @@ export class Projectiles {
       group.add(new THREE.Mesh(new THREE.ConeGeometry(0.3, 1.6, 8).rotateZ(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xffe2a0 })));
     }
     const flare = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.glow, color: 0xffa040, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true }));
-    flare.position.x = -1.4; flare.scale.setScalar(3);
+    flare.position.x = -1.4; flare.scale.setScalar(4.2);
     group.add(flare);
+    // Engine plume: two crossed flame cards, like the nitro jets but hotter and longer.
+    const plume = this.assets.texture('vfxJet');
+    if (plume) {
+      const material = new THREE.MeshBasicMaterial({ map: plume, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, side: THREE.DoubleSide });
+      for (const twist of [0, Math.PI / 2]) {
+        const card = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).translate(0.5, 0, 0), material);
+        card.scale.set(-4.2, 1.1, 1);
+        card.rotation.x = twist;
+        card.position.x = -1.1;
+        group.add(card);
+      }
+    }
+
     return group;
   }
 
@@ -56,7 +69,9 @@ export class Projectiles {
       if (!rocket) { rocket = this.makeRocket(); this.rockets.set(id, rocket); this.scene.add(rocket); }
       rocket.position.set(x, 1.3, z);
       rocket.rotation.y = -h;
-      rocket.rotation.x = time * 9;
+      rocket.rotation.x = time * 5;
+      // A slight weave sells the seeker hunting for its target.
+      rocket.position.y = 1.3 + Math.sin(time * 11 + id) * 0.12;
       this.effects.rocketTrail(x, 1.3, z, h);
     });
     for (const [id, rocket] of this.rockets) if (!seen.has(id)) { this.scene.remove(rocket); this.rockets.delete(id); }

@@ -74,9 +74,9 @@ export class Menu {
           ${k(['Shift'], 'ctlNitro')}${k(['F'], 'ctlDrift')}
           ${k(['E'], 'ctlRocket')}${k(['Q'], 'ctlMine')}
           ${k(['1', '2', '3'], 'ctlPick')}${k(['M'], 'ctlMute')}
-          ${k(['G'], 'ctlQuality')}
+          ${k(['G'], 'ctlQuality')}${k(['Esc'], 'ctlSettings')}
         </div>
-        <div class="menu-foot"><span>MVP build 0.4</span><span class="tag demo">${t('demo')}</span></div>
+        <div class="menu-foot"><span>Kyneta · build 0.7</span><span class="tag demo">${t('demo')}</span></div>
       </div>`;
   }
 }

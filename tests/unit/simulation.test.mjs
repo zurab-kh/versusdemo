@@ -131,3 +131,24 @@ test('every gun deals damage and a held drift pays out a boost', async () => {
   kicked = body.driftKick;
   assert.ok(kicked > 0.3 && body.pad > 0.4 && body.drift === 0, 'releasing the slide fires the boost');
 });
+
+test('a car that hits a ramp at speed flies and lands again', () => {
+  const track = getTrack(), stats = computeStats({});
+  assert.ok(track.jumps.length >= 3, 'the circuit has jump ramps');
+  const lip = track.jumps[0], start = track.pointAt(lip - 40, 0);
+  const body = createCarBody();
+  Object.assign(body, start, { ti: track.wrap(lip - 40) });
+  body.vx = Math.cos(start.h) * 45; body.vz = Math.sin(start.h) * 45;
+  let peak = 0, airborne = 0, landedAt = -1;
+  for (let i = 0; i < 240; i++) {
+    stepCar(body, { th: 1, st: 0, f: 0 }, stats, DT, track);
+    peak = Math.max(peak, body.y);
+    if (body.y > 0) airborne++;
+    else if (airborne && landedAt < 0) landedAt = i;
+  }
+  assert.ok(peak > 2 && peak < 8, 'peak height ' + peak);
+  assert.ok(airborne > 30 && airborne < 90, 'air time in ticks ' + airborne);
+  assert.ok(landedAt > 0 && body.y === 0, 'back on the ground');
+  const near = track.nearest(body.x, body.z, -1, {});
+  assert.ok(Math.abs(near.lateral) <= track.hw[near.index], 'still inside the barriers');
+});

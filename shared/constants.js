@@ -9,6 +9,8 @@ export const BOT_FILL = 6;
 export const LAPS = 2;
 
 export const CAR_RADIUS = 2.1;
+/** Jump ramps: length and lip height in metres, and the pull that brings cars back down. */
+export const RAMP = Object.freeze({ length: 10, height: 1.1, gravity: 30, minSpeed: 20 });
 export const WALL_MARGIN = 1.7;
 
 export const PHASE = Object.freeze({

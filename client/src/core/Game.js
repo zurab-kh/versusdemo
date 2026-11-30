@@ -2,6 +2,7 @@ import { CAR_FLAG, DT, PHASE } from '@shared/constants.js';
 import { C, S } from '@shared/protocol.js';
 import { getTrack } from '@shared/track/track.js';
 import { computeStats } from '@shared/progression/stats.js';
+import { Settings } from '../ui/Settings.js';
 import { GUNS } from '@shared/garage/loadout.js';
 import { WEAPONS } from '@shared/combat/weapons.js';
 import { wrapAngle } from '@shared/math.js';
@@ -48,9 +49,10 @@ export class Game {
     this.lastWarned = 0;
     this.stats = computeStats({});
     this.statsKey = '';
+    this.eyeNear = {};
     this.acc = 0;
     this.last = performance.now();
-    this.view = { x: 0, z: 0, h: 0 };
+    this.view = { x: 0, z: 0, h: 0, y: 0 };
     this.lastCountdown = -1;
     this.goUntil = 0;
 
@@ -59,6 +61,7 @@ export class Game {
     this.lobby = new Lobby($('#lobby'), ctx);
     this.hud = new Hud($('#hud'), ctx, this.track);
     this.results = new Results($('#results'), ctx);
+    this.settings = new Settings({ audio: this.audio, quality: this.renderer.quality });
     this.events = new EventRouter({ state: this.state, renderer: this.renderer, audio: this.audio, hud: this.hud });
 
     this.conn.on(S.WELCOME, (m) => this.onWelcome(m))
@@ -272,15 +275,15 @@ export class Game {
     }
 
     // Remote cars come from interpolated snapshots, the local car from prediction.
-    this.buffer.sampleCars(now, (id, x, z, h) => {
+    this.buffer.sampleCars(now, (id, x, z, h, y) => {
       if (id === state.myId && prediction.active) return;
       const car = state.cars.get(id);
-      if (car) { car.x = x; car.z = z; car.h = h; }
+      if (car) { car.x = x; car.z = z; car.h = h; car.y = y; }
     });
     const car = myCar(state);
     if (car && prediction.active) {
       prediction.view(this.acc / DT, dt, this.view);
-      car.x = this.view.x; car.z = this.view.z; car.h = this.view.h;
+      car.x = this.view.x; car.z = this.view.z; car.h = this.view.h; car.y = this.view.y;
       car.vx = prediction.body.vx; car.vz = prediction.body.vz;
       car.nitro = prediction.body.nitro;
       car.steer = this.input.steer;
@@ -301,6 +304,10 @@ export class Game {
       else if (state.phase === PHASE.RESULTS) this.results.update();
       else { this.hud.update(speed, !!(car && car.flags & CAR_FLAG.NITRO), this.prediction.active ? this.prediction.body.drift : 0); this.updateCenterMessage(car); }
     }
+    // Inside the tunnel daylight is gone: the renderer dims the sun and sky for whoever we follow.
+    const eye = car || state.cars.values().next().value;
+    if (eye) { this.track.nearest(eye.x, eye.z, this.eyeTi ?? -1, this.eyeNear); this.eyeTi = this.eyeNear.index; }
+    this.renderer.setTunnel(eye ? this.track.zoneAt(this.eyeTi).id === 'tunnel' : false, dt);
     this.renderer.render(state, this.buffer, now, dt);
   }
 

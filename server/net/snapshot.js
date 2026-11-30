@@ -12,7 +12,7 @@ export function encodeWorld(room) {
     const flags = (c.alive ? CAR_FLAG.ALIVE : 0) | (c.protect > 0 ? CAR_FLAG.PROTECTED : 0)
       | (c.boosting ? CAR_FLAG.NITRO : 0) | (c.finished ? CAR_FLAG.FINISHED : 0) | (c.firing ? CAR_FLAG.FIRING : 0);
     cars.push([c.id, round2(c.x), round2(c.z), round2(c.h), round2(c.vx), round2(c.vz),
-      Math.ceil(c.hp), Math.ceil(c.shield), flags, Math.round(c.input.st * 10)]);
+      Math.ceil(c.hp), Math.ceil(c.shield), flags, Math.round(c.input.st * 10), round2(c.y)]);
   }
   let pads = 0;
   // Two bits of crate kind per pad, packed beside the availability mask.
@@ -40,7 +40,7 @@ export function encodeSelf(room, player) {
   return {
     id: car.id,
     ack: car.ack,
-    s: [car.x, car.z, car.h, car.vx, car.vz, car.nitro, car.ti, car.pad, car.drift],
+    s: [car.x, car.z, car.h, car.vx, car.vz, car.nitro, car.ti, car.pad, car.drift, car.y, car.vy],
     oc: round2(car.overcharge), st: car.streak,
     xp: Math.floor(car.xp), need: xpToNext(car.level), lvl: car.level,
     ch: car.choices, pend: car.pending, up: car.up,

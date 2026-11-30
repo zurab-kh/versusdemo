@@ -29,6 +29,8 @@ export const CIRCUITS = {
     pickups: [0.07, 0.19, 0.3, 0.41, 0.53, 0.66, 0.79, 0.9],
     /** Boost strips: drive over one for a burst of speed. */
     boosts: [0.035, 0.245, 0.5, 0.585, 0.7, 0.965],
+    /** Jump ramps: the lip of each ramp as a fraction of the lap. */
+    jumps: [0.105, 0.455, 0.605, 0.805, 0.893],
   },
 };
 

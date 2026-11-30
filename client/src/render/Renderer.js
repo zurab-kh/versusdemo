@@ -16,6 +16,7 @@ import { ChaseCamera } from './ChaseCamera.js';
 import { Quality } from './Quality.js';
 import { SunFlare } from './fx/SunFlare.js';
 import { buildNightlife } from './scene/Nightlife.js';
+import { buildTerrain } from './scene/Terrain.js';
 
 /**
  * Owns the WebGL context, scene graph and post-processing. It is told what to draw each frame;
@@ -25,6 +26,14 @@ import { buildNightlife } from './scene/Nightlife.js';
  * Final pass: radial speed blur, a trace of lens fringing, saturation lift, teal-and-orange
  * split toning, vignette and film grain. One full-screen shader instead of five.
  */
+/** Clamps the scene before bloom so one overexposed pixel cannot smear into a white-out. */
+const SAFE = {
+  uniforms: { tDiffuse: { value: null } },
+  vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+  fragmentShader: `uniform sampler2D tDiffuse; varying vec2 vUv;
+    void main(){ vec3 c = texture2D(tDiffuse, vUv).rgb; c = clamp(c, 0.0, 16.0); if (!(c.r + c.g + c.b < 60.0)) c = vec3(0.0); gl_FragColor = vec4(c, 1.0); }`,
+};
+
 const FINISH = {
   uniforms: { tDiffuse: { value: null }, uBlur: { value: 0 }, uTime: { value: 0 } },
   vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
@@ -46,8 +55,10 @@ const FINISH = {
       c.r = mix(c.r, texture2D(tDiffuse, vUv + d * fringe).r, 0.65);
       c.b = mix(c.b, texture2D(tDiffuse, vUv - d * fringe).b, 0.65);
       float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
-      // Film-style grade: a gentle S-curve, natural saturation, cool shadows under warm highlights.
-      c = mix(c, c * c * (3.0 - 2.0 * c), 0.22);
+      // This runs on scene-linear HDR colour (tone mapping comes after), so it must stay safe
+      // for values far above 1: no polynomial curves, and anything non-finite is discarded.
+      c = clamp(c, 0.0, 24.0);
+      if (!(c.r + c.g + c.b < 100.0)) c = vec3(0.0);
       c = mix(vec3(l), c, 1.06);
       c += mix(vec3(-0.008, 0.0, 0.012), vec3(0.012, 0.004, -0.01), smoothstep(0.15, 0.85, l));
       c *= 1.0 - smoothstep(0.34, 0.95, r2 * 2.2) * 0.45;
@@ -70,16 +81,19 @@ export class Renderer {
     this.scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
     this.scene.environmentIntensity = 0.75;
     this.speedBlur = 0;
+    this.tunnel = 0;
+    this.baseEnvironment = 0.75;
 
     this.world = buildEnvironment(this.scene, track, assets);
     const skyLight = this.world.bakeEnvironment(this.gl);
-    if (skyLight) { this.scene.environment = skyLight; this.scene.environmentIntensity = 1.0; }
+    if (skyLight) { this.scene.environment = skyLight; this.scene.environmentIntensity = this.baseEnvironment = 1.0; }
     this.flare = new SunFlare(this.scene, this.world);
     this.road = buildTrackMesh(this.scene, track, assets);
     this.scenery = buildScenery(this.scene, track, assets, this.world);
     this.nightlife = buildNightlife(this.scene, track, assets, this.world);
+    buildTerrain(this.scene, track, assets, this.world);
     this.effects = new Effects(this.scene, assets);
-    this.cars = new CarViews(this.scene, this.effects, assets);
+    this.cars = new CarViews(this.scene, this.effects, assets, track);
     this.projectiles = new Projectiles(this.scene, this.effects, assets);
     this.reticle = createReticle();
     this.scene.add(this.reticle);
@@ -87,7 +101,7 @@ export class Renderer {
     this.pickups = new Pickups(this.scene, track, assets);
     this.chase = new ChaseCamera(this.camera);
     // Real headlights for the local car: one spot light that actually illuminates the road.
-    this.headlight = new THREE.SpotLight(0xfff0d8, 0, 85, 0.5, 0.7, 1.3);
+    this.headlight = new THREE.SpotLight(0xfff0d8, 0, 90, 0.48, 0.8, 1.6);
     this.scene.add(this.headlight, this.headlight.target);
 
     this.quality = new Quality((preset) => this.applyQuality(preset));
@@ -120,6 +134,7 @@ export class Renderer {
     const target = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: preset.msaa });
     this.composer = new EffectComposer(this.gl, target);
     this.composer.addPass(new RenderPass(this.scene, this.camera));
+    this.composer.addPass(new ShaderPass(SAFE));
     this.bloom = null;
     if (preset.bloom) {
       this.bloom = new UnrealBloomPass(new THREE.Vector2(1, 1), 0.3, 0.55, 0.95);
@@ -142,6 +157,13 @@ export class Renderer {
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
     this.effects.setViewport(h * this.pixelRatio);
+  }
+
+  /** Fade daylight out while the followed car is underground. */
+  setTunnel(inside, dt) {
+    this.tunnel += ((inside ? 1 : 0) - this.tunnel) * Math.min(1, dt * 2.5);
+    this.world.setDaylight(1 - this.tunnel);
+    this.scene.environmentIntensity = this.baseEnvironment * (1 - this.tunnel * 0.85);
   }
 
   /** 0..1: how hard the radial speed blur pulls (boosting, top speed). */
@@ -176,10 +198,12 @@ export class Renderer {
     const mine = state.cars.get(state.myId);
     if (mine) {
       const fx = Math.cos(mine.h), fz = Math.sin(mine.h);
-      this.headlight.position.set(mine.x + fx * 1.6, 1.1, mine.z + fz * 1.6);
-      this.headlight.target.position.set(mine.x + fx * 30, 0, mine.z + fz * 30);
+      // Mounted ahead of the nose so the car never lights itself, aimed down the road.
+      const lift = mine.y || 0;
+      this.headlight.position.set(mine.x + fx * 3.4, 1.0 + lift, mine.z + fz * 3.4);
+      this.headlight.target.position.set(mine.x + fx * 34, 0, mine.z + fz * 34);
     }
-    this.headlight.intensity = mine ? 2600 : 0;
+    this.headlight.intensity = mine ? 150 + this.tunnel * 130 : 0;
     this.world.update(now, this.camera);
     this.road.update(now);
     this.scenery.update(now);

@@ -22,11 +22,14 @@ export class SnapshotBuffer {
     const rockets = new Map();
     for (const r of snap.r) rockets.set(r[0], r);
     this.snaps.push({ time, cars, rockets });
-    if (this.snaps.length > 12) this.snaps.shift();
+    if (this.snaps.length > 20) this.snaps.shift();
 
+    // Lock the clock to the snapshots that arrived with the least delay. Averaging arrival
+    // times would let every late or bunched-up delivery tug the timeline, which shows up as
+    // rivals stuttering; a late packet now simply waits in the buffer.
     const target = time - nowSeconds;
-    if (this.offset === null || Math.abs(target - this.offset) > 0.5) this.offset = target;
-    else this.offset += (target - this.offset) * 0.08;
+    if (this.offset === null || Math.abs(target - this.offset) > 0.5 || target > this.offset) this.offset = target;
+    else this.offset -= 0.0004;
   }
 
   reset() { this.snaps.length = 0; this.offset = null; }
@@ -49,10 +52,10 @@ export class SnapshotBuffer {
 
     for (const [id, rb] of b[kind]) {
       const ra = a[kind].get(id);
-      if (!ra || Math.abs(rb[1] - ra[1]) + Math.abs(rb[2] - ra[2]) > 40) { visit(id, rb[1], rb[2], rb[3]); continue; }
+      if (!ra || Math.abs(rb[1] - ra[1]) + Math.abs(rb[2] - ra[2]) > 40) { visit(id, rb[1], rb[2], rb[3], rb[10] || 0); continue; }
       let x = lerp(ra[1], rb[1], alpha), z = lerp(ra[2], rb[2], alpha);
       if (extrapolate && ahead > 0) { x += rb[4] * ahead; z += rb[5] * ahead; }
-      visit(id, x, z, lerpAngle(ra[3], rb[3], alpha));
+      visit(id, x, z, lerpAngle(ra[3], rb[3], alpha), lerp(ra[10] || 0, rb[10] || 0, alpha));
     }
   }
 }

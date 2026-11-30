@@ -12,6 +12,22 @@ export class AudioEngine {
     this.loops = {};
     this.lastPlayed = new Map();
     this.wasBoosting = false;
+    /** Player-set levels, 0..1, remembered between sessions. */
+    this.volume = { music: 0.6, sfx: 0.8 };
+    try { Object.assign(this.volume, JSON.parse(localStorage.getItem('wreckline.volume')) || {}); } catch { /* defaults */ }
+  }
+
+  /** kind: 'music' | 'sfx', value 0..1. */
+  setVolume(kind, value) {
+    this.volume[kind] = Math.max(0, Math.min(1, value));
+    try { localStorage.setItem('wreckline.volume', JSON.stringify(this.volume)); } catch { /* ignore */ }
+    this.applyVolume();
+  }
+
+  applyVolume() {
+    if (!this.ctx) return;
+    this.sfx.gain.value = this.volume.sfx * 1.25;
+    this.musicGain.gain.value = this.volume.music * 0.42;
   }
 
   /** Hand over the encoded samples loaded by the AssetStore. */
@@ -35,6 +51,7 @@ export class AudioEngine {
     this.noise = ctx.createBuffer(1, len, ctx.sampleRate);
     const data = this.noise.getChannelData(0);
     for (let i = 0; i < len; i++) data[i] = Math.random() * 2 - 1;
+    this.applyVolume();
     this.decodeAll();
   }
 

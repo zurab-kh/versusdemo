@@ -76,6 +76,7 @@ export function buildTrack(circuit) {
     zoneAt: (index) => zones[zoneIndexOf(((index % n) + n) % n)],
     pickups: circuit.pickups.map((f) => Math.floor(f * n) % n),
     boosts: (circuit.boosts || []).map((f) => Math.floor(f * n) % n),
+    jumps: (circuit.jumps || []).map((f) => Math.floor(f * n) % n),
 
     wrap: (i) => ((i % n) + n) % n,
 
@@ -121,6 +122,12 @@ export function buildTrack(circuit) {
     onBoost(index, lateral) {
       if (Math.abs(lateral) > 5.5) return false;
       for (const b of track.boosts) if (Math.abs(track.delta(b, index)) <= 3) return true;
+      return false;
+    },
+
+    /** True at the lip of a jump ramp: a car crossing it fast enough takes off. */
+    onRamp(index) {
+      for (const j of track.jumps) { const d = track.delta(j, index); if (d >= 0 && d <= 1) return true; }
       return false;
     },
 

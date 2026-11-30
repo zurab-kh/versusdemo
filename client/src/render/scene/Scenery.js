@@ -75,7 +75,7 @@ export function buildScenery(scene, track, assets, world) {
       }
     }
   }
-  for (const z of zone('hills')) {
+  for (const z of []) {
     for (let i = z.start + 6; i < z.end - 6; i += 11) {
       const side = rand() < 0.5 ? 1 : -1, scale = 11 + rand() * 6;
       place(palms, i, side, track.hw[track.wrap(i)] + 5 + rand() * 6, scale, rand() * 6.28, scale * 0.5);

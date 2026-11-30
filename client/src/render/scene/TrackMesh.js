@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import { checkerTexture, chevronTexture, glowTexture, kerbTexture, laneTexture, puddleTexture } from '../textures.js';
+import { RAMP } from '@shared/constants.js';
+import { hazardTexture, checkerTexture, chevronTexture, glowTexture, kerbTexture, laneTexture, puddleTexture } from '../textures.js';
 import { ribbon } from './ribbon.js';
 
 /** Marker-light and street-lamp colour per zone: [left, right]. Sodium, tungsten and LED whites. */
@@ -122,7 +123,8 @@ export function buildTrackMesh(scene, track, assets) {
   }
   pylons.count = lamps.count = pools.count = cones.count = n;
   for (const mesh of [pylons, lamps, pools, cones]) mesh.computeBoundingSphere();
-  scene.add(pylons, lamps, pools, cones);
+  // The volumetric cones read as hard glass pyramids up close, so only the pools are drawn.
+  scene.add(pylons, lamps, pools);
 
   // Boost strips: glowing chevrons that pulse (see `update`).
   const chevrons = chevronTexture();
@@ -134,6 +136,36 @@ export function buildTrackMesh(scene, track, assets) {
     pad.rotation.y = -at.h;
     pad.renderOrder = 2;
     scene.add(pad);
+  }
+
+  // Jump ramps: steel wedges with hazard striping, lip at the sample the physics launches from.
+  const hazard = hazardTexture();
+  const rampTop = new THREE.MeshStandardMaterial({ map: hazard, roughness: 0.55, metalness: 0.6, envMapIntensity: 0.8 });
+  const rampSide = new THREE.MeshStandardMaterial({ color: 0x2b2d31, roughness: 0.6, metalness: 0.7 });
+  for (const index of track.jumps) {
+    const at = track.pointAt(index), w = track.hw[index] - 2.2, L = RAMP.length, H = RAMP.height;
+    const ramp = new THREE.Group();
+    ramp.position.set(at.x, 0, at.z);
+    ramp.rotation.y = -at.h;
+    // Local space: x runs along the road, the lip is at x = 0.
+    const slope = new THREE.BufferGeometry();
+    slope.setAttribute('position', new THREE.Float32BufferAttribute([-L, 0.02, -w, -L, 0.02, w, 0, H, w, -L, 0.02, -w, 0, H, w, 0, H, -w], 3));
+    slope.setAttribute('uv', new THREE.Float32BufferAttribute([0, 0, 4, 0, 4, 1, 0, 0, 4, 1, 0, 1], 2));
+    slope.computeVertexNormals();
+    const deck = new THREE.Mesh(slope, rampTop);
+    deck.receiveShadow = true;
+    const sides = new THREE.BufferGeometry();
+    sides.setAttribute('position', new THREE.Float32BufferAttribute([
+      0, 0, -w, 0, 0, w, 0, H, w, 0, 0, -w, 0, H, w, 0, H, -w,      // drop face under the lip
+      -L, 0, w, 0, 0, w, 0, H, w, -L, 0, -w, 0, H, -w, 0, 0, -w,    // cheeks
+    ], 3));
+    sides.computeVertexNormals();
+    const skirt = new THREE.Mesh(sides, rampSide);
+    rampSide.side = THREE.DoubleSide;
+    const lip = new THREE.Mesh(new THREE.BoxGeometry(0.25, 0.12, w * 2), new THREE.MeshBasicMaterial({ color: 0xffb000 }));
+    lip.position.set(-0.12, H + 0.02, 0);
+    ramp.add(deck, skirt, lip);
+    scene.add(ramp);
   }
 
   // Start / finish gate with the league banner.

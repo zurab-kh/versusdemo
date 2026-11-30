@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { createLabel, glowTexture } from '../textures.js';
+import { createWheels } from './Wheels.js';
 
 /**
  * How each generated car mesh sits in the game. Sources are normalised to 1 unit on their
@@ -49,6 +50,7 @@ export function createCarModel(assets, colorHex, bodyIndex = 1) {
   root.add(body);
 
   const paints = [];
+  let wheels = null;
   const source = assets.model(spec.model);
   if (source) {
     source.traverse((node) => {
@@ -71,6 +73,8 @@ export function createCarModel(assets, colorHex, bodyIndex = 1) {
     holder.position.y = spec.lift * spec.scale;
     holder.add(source);
     body.add(holder);
+    wheels = createWheels(bodyIndex, holder);
+    body.add(wheels.group);
   } else {
     const paint = new THREE.MeshStandardMaterial({ color, roughness: 0.3, metalness: 0.6 });
     paints.push(paint);
@@ -113,7 +117,8 @@ export function createCarModel(assets, colorHex, bodyIndex = 1) {
   root.add(shield);
 
   const [fw, fd] = spec.footprint;
-  root.add(flat(glowTex, 0x000000, 0.5, THREE.NormalBlending, fw * 1.1, fd * 1.15, 0.035));
+  const shadow = flat(glowTex, 0x000000, 0.5, THREE.NormalBlending, fw * 1.1, fd * 1.15, 0.035);
+  root.add(shadow);
   // A faint wash of the paint colour on the road: reflected light, not underglow.
   const glow = flat(glowTex, color, 0.07, THREE.AdditiveBlending, fw * 1.35, fd * 1.5, 0.05);
   root.add(glow);
@@ -125,7 +130,8 @@ export function createCarModel(assets, colorHex, bodyIndex = 1) {
     body.add(sprite);
     return sprite;
   };
-  const lamps = [lamp(0xfff0c8, fw * 0.36, 1.5), lamp(0xff2038, -fw * 0.36, 1.7)];
+  const lamps = [lamp(0xfff0c8, fw * 0.36, 1.1), lamp(0xff2038, -fw * 0.38, 0.75)];
+  lamps[1].material.opacity = 0.55;
   // Headlight pool thrown onto the road ahead.
   const beam = flat(glowTex, 0xffe2b0, 0.05, THREE.AdditiveBlending, 15, 7, 0.07);
   beam.position.x = fw * 0.36 + 6.5;
@@ -139,7 +145,7 @@ export function createCarModel(assets, colorHex, bodyIndex = 1) {
   root.add(plate);
 
   return {
-    root, body, flash, jets, coil, shield, glow, beam, lamps, plate, label, paints, tint, color, colorHex, spec,
-    tail: fw * 0.36, roll: 0, pitch: 0, lastForward: 0, hit: 0, wrecked: false, boosting: false, trails: null,
+    root, body, wheels, shadow, flash, jets, coil, shield, glow, beam, lamps, plate, label, paints, tint, color, colorHex, spec,
+    tail: fw * 0.36, roll: 0, pitch: 0, tilt: 0, lift: 0, ti: -1, lastForward: 0, hit: 0, wrecked: false, boosting: false, trails: null,
   };
 }

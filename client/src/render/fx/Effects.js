@@ -105,12 +105,12 @@ export class Effects {
 
   /** Bullet striking armour: sparks sprayed back toward the shooter, a flash and grit. */
   impact(x, y, z, bx, bz) {
-    for (let i = 0; i < 9; i++) {
-      const s = 10 + Math.random() * 26;
+    for (let i = 0; i < 14; i++) {
+      const s = 10 + Math.random() * 30;
       this.sparks.spawn(x, y, z, bx * s + rnd(16), 3 + Math.random() * 12, bz * s + rnd(16), 0.18 + Math.random() * 0.3, 1.6 + Math.random() * 1.6, 1, 0.78, 0.32, 2.6, 34);
     }
-    this.flames.spawn(x, y, z, 0, 0, 0, 0.08, 1.7, 0.6, 0.5, 0.32, 0, 0, 0.5, rnd(20));
-    this.sparks.spawn(x, y, z, 0, 0, 0, 0.05, 1.8, 0.8, 0.7, 0.5);
+    this.flames.spawn(x, y, z, 0, 0, 0, 0.09, 2.3, 0.6, 0.5, 0.32, 0, 0, 0.5, rnd(20));
+    this.sparks.spawn(x, y, z, 0, 0, 0, 0.05, 2.4, 0.9, 0.8, 0.6);
     if (Math.random() < 0.4) this.smoke.spawn(x, y, z, bx * 2 + rnd(2), 2, bz * 2 + rnd(2), 0.5, 1.2, 0.25, 0.25, 0.28, 1.4, -1, 1.3, rnd(3));
   }
 
@@ -136,7 +136,7 @@ export class Effects {
     // Fireball: a few large textured puffs that swell and roll.
     for (let i = 0; i < (big ? 7 : 5); i++) {
       const a = Math.random() * 6.283, s = (4 + Math.random() * 9) * size;
-      this.flames.spawn(x + Math.cos(a) * 0.6, 1.2 + Math.random() * 1.5, z + Math.sin(a) * 0.6, Math.cos(a) * s, 3 + Math.random() * 7 * size, Math.sin(a) * s, 0.3 + Math.random() * 0.35, (4 + Math.random() * 3) * size, 0.5, 0.4, 0.3, 2.4, -2, 1.0, rnd(4));
+      this.flames.spawn(x + Math.cos(a) * 0.6, 1.2 + Math.random() * 1.5, z + Math.sin(a) * 0.6, Math.cos(a) * s, 3 + Math.random() * 7 * size, Math.sin(a) * s, 0.3 + Math.random() * 0.35, (3.2 + Math.random() * 2.4) * size, 0.34, 0.26, 0.18, 2.4, -2, 1.0, rnd(4));
     }
     // Smoke column that outlives the fire.
     for (let i = 0; i < (big ? 9 : 5); i++) {
@@ -145,12 +145,12 @@ export class Effects {
     }
     this.sparks.burst(x, 1, z, big ? 60 : 36, 60 * size, 0.9, 1.9, 1, 0.7, 0.28, 0.9);
     this.ring(x, z, 13 * size, 0xffb060);
-    this.light(x, 4, z, 0xffa040, 130 * size, 0.35);
+    this.light(x, 4, z, 0xffa040, 70 * size, 0.3);
     this.debris.scatter(x, z, big ? 14 : 5, 16 * size);
     this.debris.scorch(x, z, (big ? 15 : 10) * (0.9 + Math.random() * 0.3));
     const near = Math.min(1, (size * 60) / Math.max(12, cameraDistance));
     this.shake = Math.max(this.shake, near);
-    if (cameraDistance < 35) this.flash = Math.max(this.flash, (1 - cameraDistance / 35) * (big ? 0.3 : 0.18));
+    if (cameraDistance < 25) this.flash = Math.max(this.flash, (1 - cameraDistance / 25) * (big ? 0.16 : 0.1));
   }
 
   /** Metal-on-metal: a fan of sparks plus grit. */
@@ -208,8 +208,9 @@ export class Effects {
 
   rocketTrail(x, y, z, h) {
     const bx = -Math.cos(h), bz = -Math.sin(h);
-    this.flames.spawn(x + bx * 1.2, y, z + bz * 1.2, bx * 10 + rnd(2), rnd(2), bz * 10 + rnd(2), 0.11, 1.8, 0.6, 0.46, 0.3, 2, 0, 0.4, rnd(12));
-    this.smoke.spawn(x + bx * 1.8, y, z + bz * 1.8, rnd(1.5), 0.6 + Math.random(), rnd(1.5), 0.9 + Math.random() * 0.4, 1.1, 0.5, 0.48, 0.52, 0.8, -0.4, 1.6, rnd(2));
+    this.flames.spawn(x + bx * 1.2, y, z + bz * 1.2, bx * 14 + rnd(2), rnd(2), bz * 14 + rnd(2), 0.12, 2.1, 0.7, 0.5, 0.3, 2, 0, 0.4, rnd(12));
+    // A dense pale contrail that hangs in the air and slowly widens: you can read the whole flight path.
+    for (let i = 0; i < 2; i++) this.smoke.spawn(x + bx * (1.6 + i), y + rnd(0.2), z + bz * (1.6 + i), rnd(0.8), 0.3 + Math.random() * 0.5, rnd(0.8), 1.6 + Math.random() * 0.6, 0.9, 0.78, 0.76, 0.74, 0.9, -0.25, 2.2, rnd(1.5));
     if (Math.random() < 0.5) this.sparks.spawn(x + bx * 1.2, y, z + bz * 1.2, bx * 16 + rnd(8), rnd(6), bz * 16 + rnd(8), 0.25, 1.6, 1, 0.7, 0.3, 2, 8);
   }
 

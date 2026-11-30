@@ -31,6 +31,10 @@ async function client(name) {
   await page.goto(URL, { waitUntil: 'domcontentloaded', timeout: 120000 });
   await page.waitForSelector('#callsign', { timeout: 180000 }); // assets loaded, menu ready
   await page.fill('#callsign', name);
+  return page;
+}
+/** Loading is slow under software rendering, so every page is opened before anyone joins: the lobby clock only starts with the first driver. */
+async function enter(page) {
   await page.click('[data-act="play"]');
   await page.waitForFunction(() => window.__wreckline && window.__wreckline.state.connected && window.__wreckline.state.roster.size > 0, null, { timeout: 40000 });
   return page;
@@ -48,6 +52,7 @@ const stateOf = (page) => read(page, () => {
 
 try {
   const a = await client('Alpha'), b = await client('Bravo');
+  await enter(a); await enter(b);
   await sleep(600);
   let sa = await stateOf(a), sb = await stateOf(b);
   assert.deepEqual(sa.humans.sort(), ['Alpha', 'Bravo'], 'both drivers visible to A');
@@ -58,7 +63,7 @@ try {
   // Prize pool: the room owner (first in) sets one buy-in for the whole table.
   await b.locator('[data-buyin="500"]').dispatchEvent('pointerdown', {}, { force: true }).catch(() => {});
   await a.locator('[data-buyin="250"]').dispatchEvent('pointerdown');
-  await b.waitForFunction(() => window.__wreckline.state.pool.buyIn === 250, null, { timeout: 8000 });
+  await b.waitForFunction(() => window.__wreckline.state.pool.buyIn === 250, null, { timeout: 15000 });
   sb = await stateOf(b);
   assert.equal(sb.pool.pot, 250 * 6); assert.equal(sb.pool.prize, 250 * 6 * 0.9);
   assert.equal(sb.bal, 1000, 'nothing charged before the countdown');
@@ -95,7 +100,7 @@ try {
   await b.screenshot({ path: path.join(out, '04-race-other-client.png') });
 
   // Mid-race join takes over a bot.
-  const c = await client('Charlie');
+  const c = await enter(await client('Charlie'));
   await c.waitForFunction(() => window.__wreckline.state.phase === 'race' && [...window.__wreckline.state.roster.values()].filter((x) => !x.bot).length === 3, null, { timeout: 30000 });
   const sc = await stateOf(c);
   assert.equal(sc.phase, 'race'); assert.equal(sc.humans.length, 3);
@@ -106,7 +111,7 @@ try {
   assert.deepEqual(errors, [], 'no console errors');
   console.log('✓ no console errors\nE2E PASSED');
 } catch (error) {
-  console.error('E2E FAILED:', error.message);
+  console.error('E2E FAILED:', error.message); console.error('page errors:', errors.slice(0, 6));
   if (errors.length) console.error(errors.join('\n'));
   process.exitCode = 1;
 } finally {

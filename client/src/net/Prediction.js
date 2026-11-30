@@ -38,7 +38,7 @@ export class Prediction {
     const before = { x: body.x, z: body.z, h: body.h };
     const wasActive = this.active;
 
-    body.x = s[0]; body.z = s[1]; body.h = s[2]; body.vx = s[3]; body.vz = s[4]; body.nitro = s[5]; body.ti = s[6]; body.pad = s[7] || 0; body.drift = s[8] || 0;
+    body.x = s[0]; body.z = s[1]; body.h = s[2]; body.vx = s[3]; body.vz = s[4]; body.nitro = s[5]; body.ti = s[6]; body.pad = s[7] || 0; body.drift = s[8] || 0; body.y = s[9] || 0; body.vy = s[10] || 0;
     while (this.pending.length && this.pending[0].q <= ack) this.pending.shift();
     for (const cmd of this.pending) stepCar(body, cmd, stats, DT, this.track);
 
@@ -61,6 +61,7 @@ export class Prediction {
     out.x = lerp(this.prev.x, this.body.x, alpha) + this.error.x;
     out.z = lerp(this.prev.z, this.body.z, alpha) + this.error.z;
     out.h = lerpAngle(this.prev.h, this.body.h, alpha) + this.error.h;
+    out.y = lerp(this.prev.y, this.body.y, alpha);
     return out;
   }
 }

@@ -1,4 +1,4 @@
-import { CAR_COLORS, CAR_FLAG } from '@shared/constants.js';
+import { CAR_COLORS, CAR_FLAG, RAMP } from '@shared/constants.js';
 import { lerp } from '@shared/math.js';
 import { CHASSIS } from '@shared/garage/loadout.js';
 import { createCarModel } from './CarModel.js';
@@ -6,7 +6,9 @@ import { Trail } from '../fx/Trail.js';
 
 /** Keeps one 3D model per car in sync with the game state and drives its per-car effects. */
 export class CarViews {
-  constructor(scene, effects, assets) {
+  constructor(scene, effects, assets, track) {
+    this.track = track;
+    this.near = {};
     this.scene = scene;
     this.effects = effects;
     this.assets = assets;
@@ -44,7 +46,15 @@ export class CarViews {
       }
 
       const alive = (car.flags & CAR_FLAG.ALIVE) !== 0;
-      model.root.position.set(car.x, 0, car.z);
+      // Height: flight comes from the simulation, the climb up a ramp from where the car is.
+      const lift = alive ? Math.max(car.y || 0, this.rampLift(car, model)) : 0;
+      const climb = dt > 0 ? (lift - model.lift) / dt : 0;
+      if (model.lift > 0.5 && lift <= 0.02) this.land(car, car.id === state.myId);
+      model.lift = lift;
+      model.root.position.set(car.x, lift, car.z);
+      // Ground-hugging decals stay on the road while the body is in the air.
+      model.shadow.position.y = 0.035 - lift; model.glow.position.y = 0.05 - lift; model.beam.position.y = 0.07 - lift;
+      model.shadow.material.opacity = 0.5 / (1 + lift * 0.5);
       model.root.rotation.y = -car.h;
       if (!alive) { this.showWreck(model, car); continue; }
       if (model.wrecked) this.restore(model);
@@ -62,10 +72,14 @@ export class CarViews {
       model.pitch = lerp(model.pitch, Math.max(-0.05, Math.min(0.05, accel * 0.0016)), k);
       // Brake lights flare when the car is shedding speed.
       const braking = accel < -9 && forward > 4;
-      model.lamps[1].scale.set(braking ? 5.2 : 3.06, braking ? 2.6 : 1.7, 1);
-      model.lamps[1].material.opacity = braking ? 1 : 0.7;
+      // Tail lamps are small and dim until the driver is on the brakes.
+      model.lamps[1].scale.set(braking ? 2.6 : 1.35, braking ? 1.3 : 0.75, 1);
+      model.lamps[1].material.opacity = braking ? 0.95 : 0.45;
       model.body.rotation.x = model.roll;
-      model.body.rotation.z = model.pitch;
+      // Nose follows the trajectory: up the ramp, level at the top of the arc, down into the landing.
+      model.tilt = lerp(model.tilt, Math.max(-0.3, Math.min(0.3, Math.atan2(climb, Math.max(12, Math.abs(forward))))), Math.min(1, dt * 10));
+      model.body.rotation.z = model.pitch + model.tilt;
+      if (model.wheels) { model.wheels.spin(forward * dt); model.wheels.steer(car.steer * 0.42); }
       model.body.position.y = Math.abs(forward) > 4 ? Math.sin(time * 31 + car.id) * 0.018 : 0;
 
       if (model.hit > 0) {
@@ -108,6 +122,28 @@ export class CarViews {
       car.hpRatio = car.hp / info.maxHp;
       this.emit(car, boosting, forward, slip, fx, fz, bx, bz);
     }
+  }
+
+  /** How far up a jump ramp the car has climbed (0 when it is not on one). */
+  rampLift(car, model) {
+    const { track, near } = this;
+    if (!track.jumps.length) return 0;
+    track.nearest(car.x, car.z, model.ti, near);
+    model.ti = near.index;
+    const i = near.index, along = (car.x - track.px[i]) * track.tx[i] + (car.z - track.pz[i]) * track.tz[i];
+    for (const lip of track.jumps) {
+      const d = track.delta(lip, i) * track.spacing + along; // metres past the lip (negative before it)
+      if (d > -RAMP.length && d <= 0.5) return ((d + RAMP.length) / RAMP.length) * RAMP.height;
+    }
+    return 0;
+  }
+
+  /** Touchdown: dust from all four corners and a thump for the driver. */
+  land(car, mine) {
+    const { smoke, sparks } = this.effects;
+    for (let i = 0; i < 10; i++) smoke.spawn(car.x + (Math.random() - 0.5) * 4, 0.4, car.z + (Math.random() - 0.5) * 4, (Math.random() - 0.5) * 8, 1 + Math.random() * 2, (Math.random() - 0.5) * 8, 0.8, 2.2, 0.5, 0.48, 0.45, 1.2, -0.6, 1.5, (Math.random() - 0.5) * 2);
+    sparks.burst(car.x, 0.3, car.z, 14, 16, 0.3, 1.6, 1, 0.8, 0.45);
+    if (mine) this.effects.shake = Math.max(this.effects.shake, 0.35);
   }
 
   /** A destroyed car stays on the road as a charred, burning husk until it respawns. */

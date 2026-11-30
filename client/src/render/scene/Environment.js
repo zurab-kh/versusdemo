@@ -104,7 +104,9 @@ export function buildEnvironment(scene, track, assets) {
   }
 
   // Golden hour: a warm key light, a rich sky fill and a cool rim from behind.
-  scene.add(new THREE.HemisphereLight(0xbfd0ea, 0x6b5a4c, 1.15));
+  const hemi = new THREE.HemisphereLight(0xbfd0ea, 0x6b5a4c, 1.15);
+  scene.add(hemi);
+  const haze = new THREE.Color(0xb59a8e), gloom = new THREE.Color(0x0b0a09);
   const sun = new THREE.DirectionalLight(0xffc48e, 3.6);
   sun.position.copy(sunDir).multiplyScalar(400);
   // The shadow camera is a small box that Renderer keeps centred on the action.
@@ -183,6 +185,7 @@ export function buildEnvironment(scene, track, assets) {
       const clearance = track.hw[i] + (zone === 'coast' ? 46 : zone === 'harbor' ? 60 : 24);
       if (dist < clearance) continue;
       if (zone === 'harbor' && dist < 170 && rand() < 0.75) continue;
+      if (zone === 'hills' && dist < 175) continue; // the canyon is rock, not city
       if (zone === 'coast' && near.nz * (z - track.pz[i]) > 0 && dist < 400) continue; // keep the sea view open
       if (rand() < 0.16) continue;
       const downtown = zone === 'downtown' || zone === 'tunnel';
@@ -260,6 +263,13 @@ export function buildEnvironment(scene, track, assets) {
       const map = pmrem.fromCubemap(target.texture).texture;
       target.dispose(); pmrem.dispose();
       return map;
+    },
+    /** 1 = open air at dusk, 0 = deep inside the tunnel. */
+    setDaylight(k) {
+      hemi.intensity = 0.16 + 0.99 * k;
+      sun.intensity = 3.6 * k;
+      fill.intensity = 0.45 * k;
+      scene.fog.color.copy(gloom).lerp(haze, k);
     },
     update(time, camera) {
       water.material.uniforms.time.value = time;

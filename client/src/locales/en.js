@@ -18,7 +18,7 @@ export default {
   anteUp: 'Buy-in of {n} paid into the pot', betClosed: 'The table is already closed',
   poolNote: 'Everyone pays the same buy-in and the winner takes the pot minus the house rake. Demo mode: virtual credits only. Real-money play will be operated by our licensed partner.',
   nowAt: 'you are P{place}', leading: 'you are leading',
-  zone_downtown: 'Downtown', zone_tunnel: 'Tunnel', zone_harbor: 'Harbor', zone_coast: 'Coast', zone_hills: 'Switchbacks',
+  zone_downtown: 'Downtown', zone_tunnel: 'Tunnel', zone_harbor: 'Harbor', zone_coast: 'Coast', zone_hills: 'Canyon',
   pos: 'Pos', lap: 'Lap', time: 'Time', level: 'Lv', kmh: 'km/h',
   hull: 'Hull', shield: 'Shield', nitro: 'Nitro',
   locked: 'TARGET LOCKED', incoming: 'MISSILE!', noTarget: 'no target',
@@ -43,6 +43,8 @@ export default {
   crateNitro: 'Nitro: full tank!', crateOvercharge: 'Guns overcharged!', driftBoost: 'Drift boost!', streak: 'Streak ×{n}', bounty: 'Bounty on {name}',
   touchDrift: 'Drift',
   w_vulcan: 'vulcan', w_scatter: 'buckshot', w_rail: 'railgun', w_cannon: 'autocannon',
+  settings: 'Settings', close: 'Close', volMusic: 'Music', volSfx: 'Effects', sound: 'Sound', soundOn: 'On', soundOff: 'Muted',
+  graphics: 'Graphics', q_low: 'Low', q_medium: 'Medium', q_high: 'High', q_ultra: 'Ultra', language: 'Language', ctlSettings: 'Settings and volume',
   upg: {
     mg_damage: ['Hollow Points', '+25% primary gun damage'],
     mg_rate: ['Twin Feed', '+22% rate of fire'],

@@ -73,6 +73,21 @@ export function litWindowsMask(source) {
   return tex;
 }
 
+/** Yellow-and-black hazard chevrons for jump ramps, pointing up the slope. */
+export function hazardTexture() {
+  const tex = canvas(256, 256, (g, w, h) => {
+    g.fillStyle = '#26282c'; g.fillRect(0, 0, w, h);
+    g.fillStyle = '#f2b400';
+    for (let i = -1; i < 3; i++) {
+      const y = i * 128;
+      g.beginPath(); g.moveTo(0, y + 128); g.lineTo(128, y + 40); g.lineTo(256, y + 128); g.lineTo(256, y + 176); g.lineTo(128, y + 88); g.lineTo(0, y + 176); g.closePath(); g.fill();
+    }
+  });
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.rotation = Math.PI / 2;
+  return tex;
+}
+
 /** Red and white kerb blocks, repeated along the track edge. */
 export function kerbTexture() {
   const tex = canvas(32, 64, (g, w, h) => {

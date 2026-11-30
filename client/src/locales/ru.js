@@ -18,7 +18,7 @@ export default {
   anteUp: 'Взнос {n} внесён в банк', betClosed: 'Стол уже закрыт',
   poolNote: 'Все участники вносят одинаковый взнос, победитель забирает банк за вычетом рейка дома. Демо-режим: только виртуальные кредиты. Игру на реальные деньги будет проводить наш лицензированный партнёр.',
   nowAt: 'вы на P{place}', leading: 'вы лидируете',
-  zone_downtown: 'Даунтаун', zone_tunnel: 'Тоннель', zone_harbor: 'Гавань', zone_coast: 'Побережье', zone_hills: 'Серпантин',
+  zone_downtown: 'Даунтаун', zone_tunnel: 'Тоннель', zone_harbor: 'Гавань', zone_coast: 'Побережье', zone_hills: 'Каньон',
   pos: 'Место', lap: 'Круг', time: 'Время', level: 'Ур', kmh: 'км/ч',
   hull: 'Корпус', shield: 'Щит', nitro: 'Нитро',
   locked: 'ЦЕЛЬ ЗАХВАЧЕНА', incoming: 'РАКЕТА!', noTarget: 'нет цели',
@@ -43,6 +43,8 @@ export default {
   crateNitro: 'Нитро: полный бак!', crateOvercharge: 'Перегруз орудий!', driftBoost: 'Дрифт-буст!', streak: 'Серия ×{n}', bounty: 'Награда за голову: {name}',
   touchDrift: 'Дрифт',
   w_vulcan: 'вулкан', w_scatter: 'картечь', w_rail: 'рельсотрон', w_cannon: 'автопушка',
+  settings: 'Настройки', close: 'Закрыть', volMusic: 'Музыка', volSfx: 'Эффекты', sound: 'Звук', soundOn: 'Включён', soundOff: 'Выключен',
+  graphics: 'Графика', q_low: 'Низкая', q_medium: 'Средняя', q_high: 'Высокая', q_ultra: 'Ультра', language: 'Язык', ctlSettings: 'Настройки и громкость',
   upg: {
     mg_damage: ['Экспансивные пули', '+25% урона основного орудия'],
     mg_rate: ['Двойная подача', '+22% скорострельности'],

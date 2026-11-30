@@ -51,12 +51,12 @@ if (selfContained) {
   scripts = `<script type="application/json" id="model-pack">${JSON.stringify(pack)}</script>\n<script>\n${bundle}\n</script>`;
 }
 
-const styles = (await Promise.all(['base', 'menu', 'lobby', 'garage', 'betting', 'hud', 'results', 'touch']
+const styles = (await Promise.all(['base', 'menu', 'lobby', 'garage', 'betting', 'hud', 'results', 'touch', 'theme']
   .map((name) => readFile(path.join(root, 'client/styles', name + '.css'), 'utf8')))).join('\n');
 
 const fragment = `<title>WRECKLINE</title>
 <meta name="claude:viewport-fit-sides" content="cover">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Exo+2:ital,wght@0,400;0,700;0,800;1,800;1,900&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Saira:wght@400;600;700&family=Saira+Condensed:wght@600;700;800;900&display=swap">
 <style>
 ${styles}
 html, body { height: 100%; }
