@@ -51,7 +51,8 @@ export class TouchControls {
   show(visible) { this.root.hidden = !visible; if (!visible) this.release(); }
 
   /** Grey out launch buttons the car cannot use right now. */
-  setAvailable(rocket, mine) {
+  setAvailable(rocket, mine, nitro = true) {
+    this.root.querySelector('.tbtn.nitro')?.classList.toggle('off', !nitro);
     this.root.querySelector('[data-slot="rocket"]')?.classList.toggle('off', !rocket);
     this.root.querySelector('[data-slot="mine"]')?.classList.toggle('off', !mine);
   }

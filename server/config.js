@@ -23,4 +23,6 @@ export const config = {
       ['/', path.join(root, 'client')],
     ],
   maxMessageBytes: 2048,
+  /** Seconds a lobby waits before the race starts by itself (LOBBY_SECONDS; the default suits real play). */
+  lobbySeconds: Number(process.env.LOBBY_SECONDS) || undefined,
 };

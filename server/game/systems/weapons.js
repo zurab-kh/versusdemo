@@ -32,10 +32,31 @@ export function weaponSystem(world, dt) {
     if (!car.alive || car.finished) { cd.mg = Math.max(cd.mg, 0); continue; }
 
     const flags = car.input.f;
-    if (flags & INPUT.FIRE) {
+    const gun = GUNS[car.stats.gun];
+    const trigger = (flags & INPUT.FIRE) !== 0 && car.overheat <= 0;
+    // Barrel heat (rotary guns): sustained fire boils over and locks the gun out for a moment.
+    if (car.overheat > 0) { car.overheat -= dt; if (car.overheat <= 0) car.heat = 0.25; }
+    else if (!trigger) car.heat = Math.max(0, car.heat - (gun.cool || 1) * dt);
+    if (trigger) {
       car.firing = true;
-      while (cd.mg <= 0) { fireGun(world, car); cd.mg += car.stats.gunInterval; }
-    } else if (cd.mg < 0) cd.mg = 0;
+      // Charged guns: the shot only breaks after the trigger has been held long enough.
+      if (gun.charge && cd.mg <= 0) car.charge += dt;
+      const ready = !gun.charge || car.charge >= gun.charge;
+      while (cd.mg <= 0 && ready && car.overheat <= 0) {
+        fireGun(world, car);
+        cd.mg += car.stats.gunInterval;
+        car.charge = 0;
+        if (gun.heat) {
+          car.heat += gun.heat;
+          if (car.heat >= 1) { car.heat = 1; car.overheat = gun.overheat; world.emit(EV.OVERHEAT, car.id); }
+        }
+        if (gun.charge) break;
+      }
+      if (cd.mg < 0 && !ready) cd.mg = 0;
+    } else {
+      car.charge = Math.max(0, car.charge - dt * 2);
+      if (cd.mg < 0) cd.mg = 0;
+    }
 
     if (flags & INPUT.ROCKET && car.stats.rocketTier && cd.rocket <= 0) fireRocket(world, car);
     if (flags & INPUT.MINE && car.stats.mineTier && cd.mine <= 0) dropMine(world, car);
@@ -72,7 +93,13 @@ function fireGun(world, car) {
     if (!gun.pierce && hit) struck.push(hit);
     const ex = ox + dx * hitT, ez = oz + dz * hitT;
     world.emit(EV.SHOT, car.id, round2(ox), round2(oz), round2(ex), round2(ez), struck.length ? struck[0].id : 0, gunIndex);
-    for (const victim of struck) applyDamage(world, victim, damage, car, id);
+    for (const victim of struck) {
+      const dist = Math.hypot(victim.x - ox, victim.z - oz);
+      const scale = gun.falloff ? 1 - (1 - gun.falloff) * Math.min(1, dist / gun.range) : 1;
+      applyDamage(world, victim, damage * scale, car, id);
+      // Heavy hits shove the target along the line of fire.
+      if (gun.knock && victim.alive) { victim.vx += dx * gun.knock; victim.vz += dz * gun.knock; }
+    }
     if (gun.splash && hit) {
       for (const other of world.cars.values()) {
         if (other === car || other === hit || !other.alive) continue;
@@ -86,11 +113,15 @@ function fireRocket(world, car) {
   const cfg = WEAPONS.rocket, tier = car.stats.rocketTier;
   car.cd.rocket = cfg.cooldown[tier - 1];
   const target = findTarget(world, car, cfg.lockRange, cfg.lockCone);
-  world.rockets.push({
-    id: world.nextEntityId++, owner: car.id, tier,
-    x: car.x + Math.cos(car.h) * 2.6, z: car.z + Math.sin(car.h) * 2.6, h: car.h,
-    life: cfg.life, target: target ? target.id : 0, ti: car.ti,
-  });
+  // The top launcher tier fires a pair: one from each side, fanning out before they home in.
+  const pods = tier >= cfg.damage.length ? [-1, 1] : [0];
+  for (const side of pods) {
+    world.rockets.push({
+      id: world.nextEntityId++, owner: car.id, tier,
+      x: car.x + Math.cos(car.h) * 2.6 - Math.sin(car.h) * side * 1.1, z: car.z + Math.sin(car.h) * 2.6 + Math.cos(car.h) * side * 1.1, h: car.h + side * 0.16,
+      life: cfg.life, target: target ? target.id : 0, ti: car.ti, damageScale: pods.length > 1 ? 0.62 : 1,
+    });
+  }
 }
 
 function dropMine(world, car) {

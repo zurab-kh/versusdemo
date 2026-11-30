@@ -40,7 +40,8 @@ export class EventRouter {
         case EV.SHOT: {
           const info = state.roster.get(e[1]);
           const gun = GUN_IDS[e[7]] || 'vulcan';
-          fx.shot(e[2], e[3], e[4], e[5], TRACER, e[6] !== 0, e[1] === me, gun);
+          const shooter = this.renderer.cars.get(e[1]);
+          fx.shot(e[2], e[3], e[4], e[5], TRACER, e[6] !== 0, e[1] === me, gun, shooter ? shooter.spec.muzzle[1] + shooter.lift : 1.25);
           audio.shot(e[1] === me ? 0.8 : this.volume(e[2], e[3]) * 0.6, gun);
           if (e[1] === me && gun !== 'vulcan') fx.shake = Math.max(fx.shake, gun === 'rail' ? 0.22 : 0.1);
           if (e[1] === me && e[6]) audio.hit();
@@ -89,6 +90,9 @@ export class EventRouter {
           if (e[1] === me) { toast(t('driftBoost'), 'cyan'); audio.play('nitro', 0.5, 1.25); }
           break;
         }
+        case EV.OVERHEAT:
+          if (e[1] === me) { toast(t('overheat'), 'pink'); audio.zap(0.5); }
+          break;
         case EV.STREAK: {
           const info = state.roster.get(e[1]);
           if (e[1] === me) toast(t('streak', { n: e[2] }), 'gold');

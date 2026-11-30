@@ -171,8 +171,9 @@ export class Renderer {
 
   /** Rocket lock marker over the car the next rocket will chase. */
   updateReticle(state, time) {
-    const target = state.lockId ? state.cars.get(state.lockId) : null;
-    this.reticle.visible = !!target;
+    // The lock-on marker is drawn by the HUD now (crisper and animated); the sprite stays off.
+    const target = null;
+    this.reticle.visible = false;
     if (!target) return;
     this.reticle.position.set(target.x, 2.2, target.z);
     const pulse = 5.2 + Math.sin(time * 10) * 0.5;

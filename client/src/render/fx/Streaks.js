@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 
-const MAX = 220;
+const MAX = 420;
 const dir = new THREE.Vector3(), side = new THREE.Vector3(), view = new THREE.Vector3(), mid = new THREE.Vector3();
 
 function streakTexture() {
@@ -44,16 +44,16 @@ export class Streaks {
   }
 
   /** A bullet: the glowing head flies from a to b at `speed`, dragging a tail of `length`. */
-  bullet(ax, ay, az, bx, by, bz, color, width = 0.22, speed = 620, length = 16) {
+  bullet(ax, ay, az, bx, by, bz, color, width = 0.22, speed = 620, length = 16, gain = 1) {
     const item = this.items[this.cursor = (this.cursor + 1) % MAX];
     const total = Math.hypot(bx - ax, by - ay, bz - az) || 1;
-    Object.assign(item, { ax, ay, az, bx, by, bz, color, width, speed, length, total, t: 0, life: total / speed + 0.04, max: 0, bolt: false });
+    Object.assign(item, { ax, ay, az, bx, by, bz, color, width, speed, length, total, gain, t: 0, life: total / speed + 0.04, max: 0, bolt: false });
   }
 
   /** A static segment that flickers out (lightning, beams). */
-  bolt(ax, ay, az, bx, by, bz, color, width, life) {
+  bolt(ax, ay, az, bx, by, bz, color, width, life, gain = 1) {
     const item = this.items[this.cursor = (this.cursor + 1) % MAX];
-    Object.assign(item, { ax, ay, az, bx, by, bz, color, width, life, max: life, bolt: true, t: 0 });
+    Object.assign(item, { ax, ay, az, bx, by, bz, color, width, life, gain, max: life, bolt: true, t: 0 });
   }
 
   update(dt, camera) {
@@ -79,6 +79,7 @@ export class Streaks {
       pos[o + 3] = tx + side.x; pos[o + 4] = ty + side.y; pos[o + 5] = tz + side.z;
       pos[o + 6] = hx - side.x; pos[o + 7] = hy - side.y; pos[o + 8] = hz - side.z;
       pos[o + 9] = hx + side.x; pos[o + 10] = hy + side.y; pos[o + 11] = hz + side.z;
+      k *= s.gain || 1;
       for (let v = 0; v < 4; v++) { col[o + v * 3] = s.color.r * k; col[o + v * 3 + 1] = s.color.g * k; col[o + v * 3 + 2] = s.color.b * k; }
     });
     this.mesh.geometry.attributes.position.needsUpdate = true;

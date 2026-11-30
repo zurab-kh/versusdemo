@@ -40,8 +40,8 @@ export function encodeSelf(room, player) {
   return {
     id: car.id,
     ack: car.ack,
-    s: [car.x, car.z, car.h, car.vx, car.vz, car.nitro, car.ti, car.pad, car.drift, car.y, car.vy],
-    oc: round2(car.overcharge), st: car.streak,
+    s: [car.x, car.z, car.h, car.vx, car.vz, car.nitro, car.ti, car.pad, car.drift, car.y, car.vy, car.nitroLock],
+    oc: round2(car.overcharge), st: car.streak, ht: round2(car.heat), oh: car.overheat > 0 ? 1 : 0, cg: round2(car.charge),
     xp: Math.floor(car.xp), need: xpToNext(car.level), lvl: car.level,
     ch: car.choices, pend: car.pending, up: car.up,
     cdr: round2(car.cd.rocket), cdm: round2(car.cd.mine),

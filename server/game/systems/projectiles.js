@@ -42,7 +42,7 @@ export function projectileSystem(world, dt) {
       }
     }
     if (detonate) {
-      explode(world, r.x, r.z, R.radius, R.damage[r.tier - 1], r.owner, 'rocket');
+      explode(world, r.x, r.z, R.radius, R.damage[r.tier - 1] * (r.damageScale || 1), r.owner, 'rocket');
       world.rockets.splice(i, 1);
     }
   }

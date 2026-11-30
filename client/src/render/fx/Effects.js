@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { SkidMarks } from './SkidMarks.js';
+import { Flipbook } from './Flipbook.js';
 import { Particles } from './Particles.js';
 import { Streaks } from './Streaks.js';
 import { Debris } from './Debris.js';
@@ -13,8 +14,19 @@ const rnd = (spread) => (Math.random() - 0.5) * spread;
  */
 export class Effects {
   constructor(scene, assets) {
-    this.sparks = new Particles(scene, { capacity: 3600 });
-    this.flames = new Particles(scene, { capacity: 900, mode: 'fire', texture: assets.texture('vfxFire') });
+    // Sparks and fire are rendered well above white so the bloom pass makes them glow.
+    this.sparks = new Particles(scene, { capacity: 4200, gain: 3.2 });
+    this.lastBlast = 0;
+    // Painted effect sheets, played frame by frame.
+    const sheet = (name) => assets.texture(name);
+    this.booms = new Flipbook(scene, sheet('fxExplosion'), 4, 4, { mode: 'lum', gain: 2.6, capacity: 40, order: 5 });
+    this.hits = new Flipbook(scene, sheet('fxImpact'), 4, 4, { mode: 'add', gain: 3.2, capacity: 90, order: 5 });
+    this.puffs = new Flipbook(scene, sheet('fxSmoke'), 4, 4, { mode: 'mask', capacity: 360, order: 3 });
+    this.flashes = new Flipbook(scene, sheet('fxMuzzle'), 4, 2, { mode: 'add', gain: 3.4, capacity: 70, order: 5 });
+    this.plumes = new Flipbook(scene, sheet('fxPlume'), 4, 2, { mode: 'add', gain: 3, capacity: 60, order: 5 });
+    this.beams = new Flipbook(scene, sheet('fxBeam'), 1, 4, { mode: 'add', gain: 3.2, capacity: 24, order: 5 });
+    this.books = [this.booms, this.hits, this.puffs, this.flashes, this.plumes, this.beams];
+    this.flames = new Particles(scene, { capacity: 1100, mode: 'fire', texture: assets.texture('vfxFire'), gain: 2.1 });
     this.smoke = new Particles(scene, { capacity: 900, mode: 'smoke', texture: assets.texture('vfxSmoke') });
     this.streaks = new Streaks(scene);
     this.debris = new Debris(scene, assets.texture('vfxScorch'));
@@ -24,9 +36,10 @@ export class Effects {
     this.flash = 0;
 
     this.rings = [];
-    const ringGeo = new THREE.RingGeometry(0.93, 1, 56).rotateX(-Math.PI / 2);
+    const shock = assets.texture('fxShock');
+    const ringGeo = shock ? new THREE.PlaneGeometry(2.1, 2.1).rotateX(-Math.PI / 2) : new THREE.RingGeometry(0.93, 1, 56).rotateX(-Math.PI / 2);
     for (let i = 0; i < 8; i++) {
-      const ring = new THREE.Mesh(ringGeo, new THREE.MeshBasicMaterial({ color: 0xffb060, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
+      const ring = new THREE.Mesh(ringGeo, new THREE.MeshBasicMaterial({ map: shock, color: 0xffb060, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
       ring.visible = false; ring.userData.life = 0;
       scene.add(ring); this.rings.push(ring);
     }
@@ -58,54 +71,101 @@ export class Effects {
 
   // ── Gunfire ───────────────────────────────────────────────────────────────
 
-  /** One machine-gun round from (x1,z1) to (x2,z2); `hit` is true when it struck a car. */
-  shot(x1, z1, x2, z2, color, hit, mine, gun = 'vulcan') {
-    const y1 = 1.25, y2 = 1.1, dx = x2 - x1, dz = z2 - z1, len = Math.hypot(dx, dz) || 1, ux = dx / len, uz = dz / len;
+  /**
+   * One round from a primary gun, from the muzzle (x1, y1, z1) to where it stopped.
+   * Every tracer is two streaks: a needle-thin white-hot core and a wider coloured glow, both
+   * far brighter than white so the bloom pass turns them into real tracer fire.
+   */
+  shot(x1, z1, x2, z2, color, hit, mine, gun = 'vulcan', y1 = 1.25) {
+    const y2 = 1.1, dx = x2 - x1, dz = z2 - z1, len = Math.hypot(dx, dz) || 1, ux = dx / len, uz = dz / len;
+    const s = this.streaks;
+    const now = performance.now();
+
     if (gun === 'rail') {
-      // A standing beam that lingers, a muzzle ring and a hard flash where it lands.
-      this.streaks.bolt(x1, y1, z1, x2, y2, z2, RAIL, 0.5, 0.28);
-      this.streaks.bolt(x1, y1, z1, x2, y2, z2, WHITE, 0.16, 0.2);
-      this.ring(x1, z1, 3.2, 0x8fdcff, 0.3, y1);
-      this.light(x1, y1 + 1, z1, 0x8fdcff, 60, 0.18);
-      for (let i = 0; i < 10; i++) this.sparks.spawn(x1 + dx * Math.random(), y1, z1 + dz * Math.random(), rnd(3), 1 + Math.random() * 2, rnd(3), 0.3, 1.2, 0.5, 0.8, 1, 0.8, 4);
-      if (hit) { this.impact(x2, y2, z2, -ux, -uz); this.impact(x2, y2, z2, -ux, -uz); this.ring(x2, z2, 4, 0x8fdcff, 0.3, y2); }
+      // A standing lance of light: blinding core, electric sheath, and a wide ghost that fades first.
+      s.bolt(x1, y1, z1, x2, y2, z2, WHITE, 0.32, 0.3, 16);
+      s.bolt(x1, y1, z1, x2, y2, z2, RAIL, 1.1, 0.4, 5);
+      s.bolt(x1, y1, z1, x2, y2, z2, RAIL, 1.9, 0.16, 1.1);
+      // Crackling plasma drawn along the whole shot; two layers flicker out of step.
+      this.beams.line({ x: x1, y: y1, z: z1, dx, dy: y2 - y1, dz, length: len, width: 5.5, life: 0.36, tile: Math.max(1, len / 22), fade: 0.7 });
+      this.beams.line({ x: x1, y: y1, z: z1, dx, dy: y2 - y1, dz, length: len, width: 3.4, life: 0.22, tile: Math.max(1, len / 15), fade: 0.5 });
+      // Ionised motes shaken off along the whole beam.
+      for (let i = 0; i < 26; i++) {
+        const t = Math.random();
+        this.sparks.spawn(x1 + dx * t, y1 + (y2 - y1) * t + rnd(0.3), z1 + dz * t, rnd(5) - uz * rnd(6), rnd(5), rnd(5) + ux * rnd(6), 0.25 + Math.random() * 0.4, 0.9 + Math.random(), 0.45, 0.8, 1, 3, 2);
+      }
+      this.sparks.spawn(x1, y1, z1, 0, 0, 0, 0.1, 9, 0.6, 0.85, 1);
+      this.ring(x1, z1, 4.5, 0x9fdcff, 0.28, y1);
+      this.light(x1 + ux * 3, y1 + 1, z1 + uz * 3, 0x8fdcff, 60, 0.2);
+      if (hit) {
+        this.sparks.spawn(x2, y2, z2, 0, 0, 0, 0.12, 12, 0.7, 0.9, 1);
+        for (let i = 0; i < 30; i++) this.sparks.spawn(x2, y2, z2, rnd(34), 4 + Math.random() * 18, rnd(34), 0.25 + Math.random() * 0.5, 1.2 + Math.random() * 1.4, 0.5, 0.85, 1, 2.4, 30);
+        this.ring(x2, z2, 6, 0x9fdcff, 0.32, y2);
+        this.impact(x2, y2, z2, -ux, -uz);
+      }
       return;
     }
+
     if (gun === 'cannon') {
-      this.streaks.bullet(x1, y1, z1, x2, y2, z2, CANNON, 0.5, 420, 12);
-      this.flames.spawn(x1 + ux * 0.9, y1, z1 + uz * 0.9, ux * 12, 0.8, uz * 12, 0.1, 2.6, 0.7, 0.55, 0.35, 5, 0, 0.5, rnd(20));
-      this.smoke.spawn(x1, y1 + 0.3, z1, ux * 4 + rnd(2), 2, uz * 4 + rnd(2), 0.6, 1.8, 0.45, 0.45, 0.5, 1.6, -1, 1.3, rnd(2));
+      // A heavy shell: you can follow it with your eyes.
+      s.bullet(x1, y1, z1, x2, y2, z2, HOT, 0.26, 300, 9, 12);
+      s.bullet(x1, y1, z1, x2, y2, z2, CANNON, 1.1, 300, 13, 3);
+      this.muzzle(x1, y1, z1, ux, uz, 2.2, true);
       if (hit) {
         this.impact(x2, y2, z2, -ux, -uz);
-        for (let i = 0; i < 5; i++) this.flames.spawn(x2 + rnd(1.5), y2 + Math.random(), z2 + rnd(1.5), rnd(5), 3 + Math.random() * 4, rnd(5), 0.3, 3, 0.7, 0.5, 0.3, 3, 0, 0.6, rnd(8));
-        this.ring(x2, z2, 5.5, 0xffa860, 0.3, 0.4);
+        this.sparks.spawn(x2, y2, z2, 0, 0, 0, 0.1, 13, 1, 0.85, 0.6);
+        this.booms.spawn({ x: x2, y: y2 + 1.2, z: z2, size: 7, life: 0.7, grow: 0.3, vy: 1.5 });
+        if (!this.booms.enabled) for (let i = 0; i < 6; i++) this.flames.spawn(x2 + rnd(1.5), y2 + Math.random(), z2 + rnd(1.5), rnd(6), 3 + Math.random() * 5, rnd(6), 0.3 + Math.random() * 0.15, 3.2, 0.5, 0.36, 0.22, 3, 0, 0.7, rnd(8));
+        for (let i = 0; i < 3; i++) this.smoke.spawn(x2 + rnd(1), y2 + 0.5, z2 + rnd(1), rnd(3), 3 + Math.random() * 3, rnd(3), 0.9, 2.4, 0.16, 0.15, 0.15, 1, -1, 1.5, rnd(2));
+        this.ring(x2, z2, 6.5, 0xffa860, 0.3, 0.4);
         this.light(x2, 2, z2, 0xff9a50, 45, 0.2);
       }
       return;
     }
+
     if (gun === 'scatter') {
-      this.streaks.bullet(x1, y1, z1, x2, y2, z2, color, 0.13, 520, 7);
-      if (Math.random() < 0.3) this.flames.spawn(x1 + ux * 0.8, y1, z1 + uz * 0.8, ux * 10, 0.6, uz * 10, 0.08, 2.4, 0.7, 0.55, 0.35, 5, 0, 0.5, rnd(20));
+      // Buckshot: a fan of short hard streaks, one fat blast at the muzzle per volley.
+      s.bullet(x1, y1, z1, x2, y2, z2, HOT, 0.11, 420, 9, 9);
+      s.bullet(x1, y1, z1, x2, y2, z2, TRACER, 0.42, 420, 7, 2.2);
+      if (now - this.lastBlast > 120) { this.lastBlast = now; this.muzzle(x1, y1, z1, ux, uz, 2.6, true); }
       if (hit) this.impact(x2, y2, z2, -ux, -uz);
+      else if (Math.random() < 0.4) this.sparks.spawn(x2, 0.2, z2, rnd(8), 3 + Math.random() * 5, rnd(8), 0.25, 1.1, 1, 0.8, 0.5, 2, 30);
       return;
     }
-    this.streaks.bullet(x1, y1, z1, x2, y2, z2, color, mine ? 0.3 : 0.24);
-    // Hot core so the round reads against bright scenery too.
-    this.streaks.bullet(x1, y1, z1, x2, y2, z2, WHITE, 0.09, 620, 9);
 
-    // Muzzle: flash puff, a lick of flame forward, a wisp of smoke and an ejected casing.
-    this.flames.spawn(x1 + ux * 0.6, y1, z1 + uz * 0.6, ux * 9, 0.5, uz * 9, 0.06, 1.5, 0.6, 0.5, 0.35, 4, 0, 0.5, rnd(20));
-    this.sparks.spawn(x1, y1, z1, 0, 0, 0, 0.04, 1.8, 0.8, 0.65, 0.35);
-    if (Math.random() < 0.35) this.smoke.spawn(x1, y1 + 0.2, z1, ux * 3 + rnd(2), 1.5, uz * 3 + rnd(2), 0.45, 1.3, 0.5, 0.5, 0.55, 1.5, -1, 1.2, rnd(2));
-    if (Math.random() < 0.5) this.sparks.spawn(x1 - uz * 0.4, y1, z1 + ux * 0.4, -uz * 5 + rnd(2), 4 + Math.random() * 3, ux * 5 + rnd(2), 0.5, 1.2, 1, 0.8, 0.35, 0.6, 26);
-
+    // Vulcan: a stream of tracers.
+    s.bullet(x1, y1, z1, x2, y2, z2, HOT, 0.15, 480, 20, 10);
+    s.bullet(x1, y1, z1, x2, y2, z2, TRACER, 0.6, 480, 16, 2.6);
+    this.muzzle(x1, y1, z1, ux, uz, 1, false);
+    // Brass spinning out of the breech.
+    if (Math.random() < 0.6) this.sparks.spawn(x1 - uz * 0.4, y1, z1 + ux * 0.4, -uz * 5 + rnd(2), 4 + Math.random() * 3, ux * 5 + rnd(2), 0.5, 0.7, 1, 0.75, 0.3, 0.6, 26);
     if (hit) this.impact(x2, y2, z2, -ux, -uz);
-    else if (Math.random() < 0.3) this.smoke.spawn(x2, 0.4, z2, rnd(2), 1.2, rnd(2), 0.5, 1.5, 0.4, 0.38, 0.45, 1.2, -0.5, 1.2, rnd(2));
+    else {
+      // A miss kicks grit off the road where it lands.
+      this.sparks.spawn(x2, 0.2, z2, rnd(6), 4 + Math.random() * 6, rnd(6), 0.22, 1.2, 1, 0.8, 0.5, 2, 30);
+      if (Math.random() < 0.35) this.smoke.spawn(x2, 0.4, z2, rnd(2), 1.2, rnd(2), 0.5, 1.5, 0.4, 0.38, 0.36, 1.2, -0.5, 1.2, rnd(2));
+    }
+  }
+
+  /** Muzzle blast: a white flash, a tongue of flame down the line of fire, gas and smoke. */
+  muzzle(x, y, z, ux, uz, power, heavy) {
+    this.sparks.spawn(x + ux * 0.5, y, z + uz * 0.5, 0, 0, 0, 0.05, 3.2 * power, 1, 0.9, 0.7);
+    // A different painted flash every shot, stretched down the line of fire.
+    this.flashes.line({ x: x - ux * 0.3, y, z: z - uz * 0.3, dx: ux, dz: uz, length: 5 * power, width: 2.7 * power, life: 0.06 + power * 0.012, fade: 0.6 });
+    for (let i = 0; !this.flashes.enabled && i < (heavy ? 4 : 2); i++) {
+      const reach = 0.5 + i * 0.7 * power;
+      this.flames.spawn(x + ux * reach, y, z + uz * reach, ux * 14 * power, rnd(1), uz * 14 * power, 0.05 + Math.random() * 0.04, (1.9 - i * 0.25) * power, 0.75, 0.55, 0.3, 6, 0, 0.6, rnd(20));
+    }
+    if (heavy) {
+      for (let i = 0; i < 12; i++) this.sparks.spawn(x, y, z, ux * (20 + Math.random() * 30) + rnd(14), rnd(8), uz * (20 + Math.random() * 30) + rnd(14), 0.1 + Math.random() * 0.2, 0.9 + Math.random(), 1, 0.75, 0.4, 5, 6);
+      for (let i = 0; i < 2; i++) this.smoke.spawn(x + ux, y + 0.2, z + uz, ux * 5 + rnd(3), 1.5 + Math.random(), uz * 5 + rnd(3), 0.7, 1.8 * power, 0.5, 0.48, 0.46, 1.8, -1, 1.4, rnd(2));
+    } else if (Math.random() < 0.3) this.smoke.spawn(x, y + 0.2, z, ux * 3 + rnd(2), 1.5, uz * 3 + rnd(2), 0.45, 1.2, 0.5, 0.5, 0.5, 1.5, -1, 1.2, rnd(2));
   }
 
   /** Bullet striking armour: sparks sprayed back toward the shooter, a flash and grit. */
   impact(x, y, z, bx, bz) {
-    for (let i = 0; i < 14; i++) {
+    this.hits.spawn({ x, y, z, size: 5 + Math.random() * 2, life: 0.42, fade: 0.2 });
+    for (let i = 0; i < (this.hits.enabled ? 6 : 14); i++) {
       const s = 10 + Math.random() * 30;
       this.sparks.spawn(x, y, z, bx * s + rnd(16), 3 + Math.random() * 12, bz * s + rnd(16), 0.18 + Math.random() * 0.3, 1.6 + Math.random() * 1.6, 1, 0.78, 0.32, 2.6, 34);
     }
@@ -133,13 +193,21 @@ export class Effects {
   /** size 1 = rocket or mine, 2 = a car going up. */
   explosion(x, z, size, cameraDistance) {
     const big = size > 1.5;
-    // Fireball: a few large textured puffs that swell and roll.
-    for (let i = 0; i < (big ? 7 : 5); i++) {
+    // The instant of detonation: a blinding core that is gone in a couple of frames.
+    this.sparks.spawn(x, 1.6, z, 0, 0, 0, 0.09, 30 * size, 1, 0.9, 0.7);
+    this.sparks.spawn(x, 1.6, z, 0, 0, 0, 0.16, 16 * size, 1, 0.7, 0.35);
+    this.ring(x, z, 22 * size, 0xfff0d0, 0.22, 0.6);
+    // Fireball: the painted sequence, one main burst and two smaller ones a beat behind it.
+    this.booms.spawn({ x, y: 3.6 * size, z, size: 19 * size, life: 1.15, grow: 0.25, vy: 2.2, spin: rnd(0.3) });
+    for (let i = 0; i < 2; i++) this.booms.spawn({ x: x + rnd(5) * size, y: (2 + Math.random() * 2.5) * size, z: z + rnd(5) * size, size: (7 + Math.random() * 4) * size, life: 0.85 + Math.random() * 0.25, grow: 0.3, vy: 3, delay: 0.05 + i * 0.07 });
+    // Lingering smoke column.
+    for (let i = 0; i < (big ? 7 : 4); i++) this.puffs.spawn({ x: x + rnd(3), y: 2 + Math.random() * 3, z: z + rnd(3), size: (5 + Math.random() * 4) * size, life: 2.2 + Math.random() * 1.2, grow: 0.8, vx: rnd(1.5), vy: 2.5 + Math.random() * 2.5, vz: rnd(1.5), r: 0.1, g: 0.1, b: 0.11, a: 0.85, delay: 0.25 + i * 0.08, spin: rnd(0.4) });
+    for (let i = 0; !this.booms.enabled && i < (big ? 7 : 5); i++) {
       const a = Math.random() * 6.283, s = (4 + Math.random() * 9) * size;
       this.flames.spawn(x + Math.cos(a) * 0.6, 1.2 + Math.random() * 1.5, z + Math.sin(a) * 0.6, Math.cos(a) * s, 3 + Math.random() * 7 * size, Math.sin(a) * s, 0.3 + Math.random() * 0.35, (3.2 + Math.random() * 2.4) * size, 0.34, 0.26, 0.18, 2.4, -2, 1.0, rnd(4));
     }
     // Smoke column that outlives the fire.
-    for (let i = 0; i < (big ? 9 : 5); i++) {
+    for (let i = 0; !this.puffs.enabled && i < (big ? 9 : 5); i++) {
       const a = Math.random() * 6.283, s = (2 + Math.random() * 5) * size, shade = 0.08 + Math.random() * 0.12;
       this.smoke.spawn(x + rnd(2), 1 + Math.random() * 2, z + rnd(2), Math.cos(a) * s, 4 + Math.random() * 6, Math.sin(a) * s, 1.3 + Math.random() * 1.4, (3.4 + Math.random() * 2.6) * size, shade, shade, shade + 0.03, 0.9, -1.5, 1.5, rnd(1.5));
     }
@@ -208,6 +276,13 @@ export class Effects {
 
   rocketTrail(x, y, z, h) {
     const bx = -Math.cos(h), bz = -Math.sin(h);
+    if (this.plumes.enabled) {
+      // The engine flame is redrawn every frame from a random frame of the loop: it flickers.
+      this.plumes.line({ x: x + bx * 0.9, y, z: z + bz * 0.9, dx: bx, dz: bz, length: 6.5, width: 2.1, life: 0.04, flip: true, fade: 0 });
+      this.puffs.spawn({ x: x + bx * 4, y: y + rnd(0.25), z: z + bz * 4, size: 1.0 + Math.random() * 0.4, life: 1.7 + Math.random() * 0.8, grow: 2.8, vx: rnd(0.8), vy: 0.4 + Math.random() * 0.5, vz: rnd(0.8), r: 0.72, g: 0.71, b: 0.7, a: 0.24, spin: rnd(0.6) });
+      if (Math.random() < 0.5) this.sparks.spawn(x + bx * 1.2, y, z + bz * 1.2, bx * 16 + rnd(8), rnd(6), bz * 16 + rnd(8), 0.25, 1.4, 1, 0.7, 0.3, 2, 8);
+      return;
+    }
     this.flames.spawn(x + bx * 1.2, y, z + bz * 1.2, bx * 14 + rnd(2), rnd(2), bz * 14 + rnd(2), 0.12, 2.1, 0.7, 0.5, 0.3, 2, 0, 0.4, rnd(12));
     // A dense pale contrail that hangs in the air and slowly widens: you can read the whole flight path.
     for (let i = 0; i < 2; i++) this.smoke.spawn(x + bx * (1.6 + i), y + rnd(0.2), z + bz * (1.6 + i), rnd(0.8), 0.3 + Math.random() * 0.5, rnd(0.8), 1.6 + Math.random() * 0.6, 0.9, 0.78, 0.76, 0.74, 0.9, -0.25, 2.2, rnd(1.5));
@@ -216,6 +291,7 @@ export class Effects {
 
   update(dt, camera) {
     this.sparks.update(dt); this.flames.update(dt); this.smoke.update(dt);
+    for (const book of this.books) book.update(dt, camera);
     this.streaks.update(dt, camera);
     this.debris.update(dt);
     for (const ring of this.rings) {
@@ -238,4 +314,5 @@ export class Effects {
 }
 
 const WHITE = new THREE.Color(1, 1, 1);
-const RAIL = new THREE.Color(0.45, 0.8, 1), CANNON = new THREE.Color(1, 0.7, 0.35);
+const RAIL = new THREE.Color(0.4, 0.75, 1), CANNON = new THREE.Color(1, 0.55, 0.18);
+const HOT = new THREE.Color(1, 0.92, 0.72), TRACER = new THREE.Color(1, 0.5, 0.12);

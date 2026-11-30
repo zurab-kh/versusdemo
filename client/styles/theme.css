@@ -164,3 +164,27 @@ input[type='range']::-moz-range-track { height: 6px; background: var(--plate-2);
 input[type='range']::-webkit-slider-thumb { -webkit-appearance: none; width: 14px; height: 24px; margin-top: -10px; background: var(--amber); border: 0; transform: skewX(-12deg); }
 input[type='range']::-moz-range-thumb { width: 14px; height: 24px; background: var(--amber); border: 0; border-radius: 0; }
 body.touch .gear { margin-left: 0; left: auto; right: 18px; top: auto; bottom: auto; top: 252px; }
+
+/* Rocket lock-on reticle */
+.reticle { position: absolute; left: 0; top: 0; width: 0; height: 0; --size: 90px; color: #ff4a3a; will-change: transform; }
+.reticle[hidden] { display: none; }
+.reticle svg { position: absolute; left: calc(var(--size) / -2); top: calc(var(--size) / -2); width: var(--size); height: var(--size); overflow: visible; filter: drop-shadow(0 0 5px rgba(255, 60, 40, 0.9)); }
+.reticle path, .reticle circle { fill: none; stroke: currentColor; stroke-width: 3; stroke-linecap: square; vector-effect: non-scaling-stroke; }
+.reticle .ring { stroke-width: 1.5; stroke-dasharray: 3 9; opacity: 0.85; transform-origin: center; animation: reticle-spin 5s linear infinite; }
+.reticle .ticks path { stroke-width: 2; opacity: 0.9; }
+.reticle .pip { fill: currentColor; stroke: none; animation: reticle-pulse 0.5s ease-in-out infinite alternate; }
+.reticle .brackets { transform-origin: center; }
+.reticle.acquire .brackets { animation: reticle-close 0.28s cubic-bezier(0.2, 0.9, 0.3, 1.2) backwards; }
+.reticle .tag-line { position: absolute; top: calc(var(--size) / 2 + 6px); left: 0; transform: translateX(-50%); white-space: nowrap; font: 700 14px var(--display); letter-spacing: 0.03em; color: #fff; background: #d8362a; padding: 1px 8px; clip-path: polygon(6px 0, 100% 0, calc(100% - 6px) 100%, 0 100%); }
+@keyframes reticle-spin { to { transform: rotate(360deg); } }
+@keyframes reticle-pulse { from { opacity: 0.45; } to { opacity: 1; } }
+@keyframes reticle-close { from { transform: scale(2.2) rotate(45deg); opacity: 0; } }
+
+/* Nitro lock-out and gun gauge */
+.bar.nx.locked > i { background: repeating-linear-gradient(-55deg, #6b6f76 0 8px, #4a4d53 8px 16px); }
+.bar.nx.locked > span { color: #ffd9a0; }
+.bar.heat > i { background: linear-gradient(90deg, #f2c14a, #ff5a2a); transition: none; }
+.bar.heat.charge > i { background: linear-gradient(90deg, #6fb6ff, #ffffff); }
+.bar.heat.over { outline: 1px solid var(--danger); }
+.bar.heat.over > i { background: var(--danger); animation: reticle-pulse 0.2s steps(2) infinite alternate; }
+.tbtn.nitro.off { opacity: 0.3; filter: grayscale(1); }

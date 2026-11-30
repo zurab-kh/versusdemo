@@ -76,7 +76,7 @@ export class Menu {
           ${k(['1', '2', '3'], 'ctlPick')}${k(['M'], 'ctlMute')}
           ${k(['G'], 'ctlQuality')}${k(['Esc'], 'ctlSettings')}
         </div>
-        <div class="menu-foot"><span>Kyneta · build 0.7</span><span class="tag demo">${t('demo')}</span></div>
+        <div class="menu-foot"><span>Kyneta · build 0.8</span><span class="tag demo">${t('demo')}</span></div>
       </div>`;
   }
 }

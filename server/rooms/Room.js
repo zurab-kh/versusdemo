@@ -23,7 +23,8 @@ const ROSTER_EVERY = TICK_RATE / ROSTER_RATE;
  */
 export class Room {
   /** @param options.botFill  seats topped up with bots (0 = humans only) */
-  constructor(code, seed = Date.now(), { botFill = BOT_FILL } = {}) {
+  constructor(code, seed = Date.now(), { botFill = BOT_FILL, lobbySeconds = TIMING.lobby } = {}) {
+    this.lobbySeconds = lobbySeconds;
     this.code = code;
     this.botFill = Math.max(0, Math.min(MAX_CARS, botFill));
     this.rng = createRng(seed);
@@ -31,7 +32,7 @@ export class Room {
     this.pool = new DemoPool();
     this.players = new Map();
     this.phase = PHASE.LOBBY;
-    this.timer = TIMING.lobby;
+    this.timer = this.lobbySeconds;
     this.tickCount = 0;
     this.nextCarId = 1;
     this.lastResults = null;
@@ -110,7 +111,7 @@ export class Room {
     while (this.world.cars.size < target) {
       const taken = new Set(cars().map((c) => c.name));
       const name = BOT_NAMES.find((n) => !taken.has(n)) || 'Bot ' + this.nextCarId;
-      this.spawnCar({ name, bot: true, skill: 0.84 + this.rng() * 0.13, loadout: randomLoadout(this.rng) });
+      this.spawnCar({ name, bot: true, skill: 0.93 + this.rng() * 0.09, loadout: randomLoadout(this.rng) });
     }
   }
 
@@ -159,7 +160,7 @@ export class Room {
 
   enterLobby() {
     this.phase = PHASE.LOBBY;
-    this.timer = TIMING.lobby;
+    this.timer = this.lobbySeconds;
     // Keep only cars that still have a human driver; bots are re-rolled for every race.
     for (const car of [...this.world.cars.values()]) {
       const owned = [...this.players.values()].some((p) => p.carId === car.id);

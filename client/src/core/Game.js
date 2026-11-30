@@ -1,4 +1,4 @@
-import { CAR_FLAG, DT, PHASE } from '@shared/constants.js';
+import { CAR_FLAG, DT, PHASE, INPUT } from '@shared/constants.js';
 import { C, S } from '@shared/protocol.js';
 import { getTrack } from '@shared/track/track.js';
 import { computeStats } from '@shared/progression/stats.js';
@@ -50,6 +50,8 @@ export class Game {
     this.stats = computeStats({});
     this.statsKey = '';
     this.eyeNear = {};
+    this.lastInput = 0;
+    this.lastNitroWarn = 0;
     this.acc = 0;
     this.last = performance.now();
     this.view = { x: 0, z: 0, h: 0, y: 0 };
@@ -202,7 +204,7 @@ export class Game {
     const me = snap.me;
     if (me && me.id) {
       state.myId = me.id;
-      Object.assign(state.me, { xp: me.xp, need: me.need, lvl: me.lvl, choices: me.ch, pending: me.pend, up: me.up, cdr: me.cdr, cdm: me.cdm, balance: me.bal, staked: !!me.bet, overcharge: me.oc || 0, streak: me.st || 0 });
+      Object.assign(state.me, { xp: me.xp, need: me.need, lvl: me.lvl, choices: me.ch, pending: me.pend, up: me.up, cdr: me.cdr, cdm: me.cdm, balance: me.bal, staked: !!me.bet, overcharge: me.oc || 0, streak: me.st || 0, heat: me.ht || 0, overheated: !!me.oh, charge: me.cg || 0 });
       try { localStorage.setItem(BALANCE_KEY, String(me.bal)); } catch { /* ignore */ }
       // Stats follow both the race upgrades and the garage loadout the server confirmed.
       const info = state.roster.get(me.id);
@@ -270,6 +272,7 @@ export class Game {
       input = this.input.sample(DT);
       if (state.connected && state.phase === PHASE.RACE) {
         const cmd = prediction.step(input, this.stats);
+        this.lastInput = input.f;
         this.conn.send({ t: C.INPUT, q: cmd.q, th: cmd.th, st: cmd.st, f: cmd.f });
       }
     }
@@ -321,10 +324,19 @@ export class Game {
       this.touch.show(racing);
       // Handhelds have no trigger finger to spare: fire whenever someone is in the sights.
       this.input.autoFire = racing && this.findLock(car, GUNS[this.stats.gun].range, GUNS[this.stats.gun].cone * 1.4) !== 0;
-      if (racing) this.touch.setAvailable(state.me.cdr <= 0, (state.me.up.mines || 0) > 0 && state.me.cdm <= 0);
+      if (racing) this.touch.setAvailable(state.me.cdr <= 0, (state.me.up.mines || 0) > 0 && state.me.cdm <= 0, !(this.prediction.active && this.prediction.body.nitroLock));
     }
     const lock = state.lockId ? state.roster.get(state.lockId) : null;
     hud.rocketStatus(lock ? lock.name : '', racing && this.incoming);
+    const target = lock ? state.cars.get(state.lockId) : null;
+    const at = target ? this.renderer.toScreen(target.x, 1.3 + (target.y || 0), target.z) : null;
+    hud.reticle(at ? { x: at.x / hud.scale(), y: at.y / hud.scale() } : null, lock ? lock.name : '', target ? Math.hypot(target.x - car.x, target.z - car.z) : 0);
+    // Nitro lock-out: say so when the driver asks for boost that is not there.
+    hud.nitroLocked = this.prediction.active && !!this.prediction.body.nitroLock;
+    if (racing && hud.nitroLocked && (this.lastInput & INPUT.NITRO) && performance.now() - this.lastNitroWarn > 2500) {
+      this.lastNitroWarn = performance.now();
+      toast(t('nitroReloading'), 'cyan');
+    }
     if (racing && this.incoming && performance.now() - this.lastWarned > 900) {
       this.lastWarned = performance.now();
       this.audio.play('lockon', 0.6);

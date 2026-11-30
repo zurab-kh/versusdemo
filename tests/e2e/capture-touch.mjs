@@ -16,7 +16,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const DEVICES = { phone: { width: 844, height: 390 }, tablet: { width: 1180, height: 820 } };
 
 await mkdir(out, { recursive: true });
-const server = spawn(process.execPath, ['server/index.js'], { cwd: root, env: { ...process.env, PORT: String(PORT) }, stdio: 'inherit' });
+const server = spawn(process.execPath, ['server/index.js'], { cwd: root, env: { ...process.env, PORT: String(PORT), LOBBY_SECONDS: '900' }, stdio: 'inherit' });
 await sleep(800);
 const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 try {

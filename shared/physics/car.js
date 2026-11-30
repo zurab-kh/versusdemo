@@ -8,13 +8,13 @@ import { clamp } from '../math.js';
 const near = { index: 0, lateral: 0, nx: 0, nz: 0 };
 
 export function createCarBody() {
-  return { x: 0, z: 0, h: 0, vx: 0, vz: 0, nitro: 1, ti: 0, pad: 0, drift: 0, y: 0, vy: 0, boosting: false, wallHit: 0, driftKick: 0 };
+  return { x: 0, z: 0, h: 0, vx: 0, vz: 0, nitro: 1, ti: 0, pad: 0, drift: 0, y: 0, vy: 0, nitroLock: 0, boosting: false, wallHit: 0, driftKick: 0 };
 }
 
 export function copyCarBody(from, to) {
   to.x = from.x; to.z = from.z; to.h = from.h;
   to.vx = from.vx; to.vz = from.vz;
-  to.nitro = from.nitro; to.ti = from.ti; to.pad = from.pad; to.drift = from.drift; to.y = from.y; to.vy = from.vy;
+  to.nitro = from.nitro; to.ti = from.ti; to.pad = from.pad; to.drift = from.drift; to.y = from.y; to.vy = from.vy; to.nitroLock = from.nitroLock;
   return to;
 }
 
@@ -33,9 +33,12 @@ export function stepCar(body, input, stats, dt, track) {
   const throttle = air ? 0 : input.th;
 
   const wantsNitro = (input.f & INPUT.NITRO) !== 0 && input.th > 0 && !air;
-  body.boosting = wantsNitro && body.nitro > 0.02;
+  // Run the tank dry and the system locks out until it has refilled completely.
+  if (body.nitro <= 0.001) body.nitroLock = 1;
+  else if (body.nitro >= 0.999) body.nitroLock = 0;
+  body.boosting = wantsNitro && !body.nitroLock && body.nitro > 0;
   if (body.boosting) body.nitro = Math.max(0, body.nitro - dt / stats.nitroDuration);
-  else body.nitro = Math.min(1, body.nitro + dt * stats.nitroRegen);
+  else body.nitro = Math.min(1, body.nitro + dt * stats.nitroRegen * (body.nitroLock ? 1.7 : 1));
 
   // Boost strips give a short surge that stacks with nitro.
   body.pad = Math.max(0, body.pad - dt);

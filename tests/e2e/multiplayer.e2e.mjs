@@ -19,7 +19,7 @@ const PORT = 8099, URL = `http://localhost:${PORT}/?room=e2e&quality=low`;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 await mkdir(out, { recursive: true });
-const server = spawn(process.execPath, ['server/index.js'], { cwd: root, env: { ...process.env, PORT: String(PORT) }, stdio: 'inherit' });
+const server = spawn(process.execPath, ['server/index.js'], { cwd: root, env: { ...process.env, PORT: String(PORT), LOBBY_SECONDS: '900' }, stdio: 'inherit' });
 await sleep(800);
 const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 const errors = [];
@@ -51,9 +51,11 @@ const stateOf = (page) => read(page, () => {
 });
 
 try {
-  const a = await client('Alpha'), b = await client('Bravo');
+  // All three pages load first; Charlie waits at the menu and joins once the race is running.
+  const a = await client('Alpha'), b = await client('Bravo'), late = await client('Charlie');
   await enter(a); await enter(b);
-  await sleep(600);
+  await a.waitForFunction(() => [...window.__wreckline.state.roster.values()].filter((c) => !c.bot).length === 2, null, { timeout: 30000 });
+  await b.waitForFunction(() => [...window.__wreckline.state.roster.values()].filter((c) => !c.bot).length === 2, null, { timeout: 30000 });
   let sa = await stateOf(a), sb = await stateOf(b);
   assert.deepEqual(sa.humans.sort(), ['Alpha', 'Bravo'], 'both drivers visible to A');
   assert.deepEqual(sb.humans.sort(), ['Alpha', 'Bravo'], 'both drivers visible to B');
@@ -100,7 +102,7 @@ try {
   await b.screenshot({ path: path.join(out, '04-race-other-client.png') });
 
   // Mid-race join takes over a bot.
-  const c = await enter(await client('Charlie'));
+  const c = await enter(late);
   await c.waitForFunction(() => window.__wreckline.state.phase === 'race' && [...window.__wreckline.state.roster.values()].filter((x) => !x.bot).length === 3, null, { timeout: 30000 });
   const sc = await stateOf(c);
   assert.equal(sc.phase, 'race'); assert.equal(sc.humans.length, 3);

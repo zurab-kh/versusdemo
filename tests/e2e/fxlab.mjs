@@ -1,0 +1,80 @@
+/**
+ * Effects lab: stages weapon effects in front of the player's car, advances them by an exact
+ * amount of time, freezes them and takes a picture. Software rendering is far too slow to
+ * catch a tracer in flight any other way.
+ * Run: node tests/e2e/fxlab.mjs [scenario ...]   → tests/artifacts/fx-<scenario>.png
+ */
+import { spawn } from 'node:child_process';
+import { mkdir } from 'node:fs/promises';
+import { createRequire } from 'node:module';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const { chromium } = createRequire(import.meta.url)('playwright');
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
+const out = path.join(root, 'tests/artifacts');
+const PORT = 8094;
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+/** scenario → [what to stage, seconds of effect time to advance before the picture] */
+const SCENARIOS = { vulcan: 0.035, scatter: 0.03, rail: 0.05, cannon: 0.06, impact: 0.05, rocket: 0.0, boom1: 0.16, boom2: 0.55, nitro: 0.05, reticle: 0 };
+const wanted = process.argv.slice(2).length ? process.argv.slice(2) : Object.keys(SCENARIOS);
+
+await mkdir(out, { recursive: true });
+const server = spawn(process.execPath, ['server/index.js'], { cwd: root, env: { ...process.env, PORT: String(PORT), LOBBY_SECONDS: '900' }, stdio: 'inherit' });
+await sleep(800);
+const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+try {
+  const page = await browser.newPage({ viewport: { width: 1100, height: 620 } });
+  page.on('pageerror', (e) => console.log('PAGE ERROR', e.message));
+  await page.goto(`http://localhost:${PORT}/?room=fxlab&quality=medium`, { waitUntil: 'domcontentloaded', timeout: 120000 });
+  await page.waitForSelector('#callsign', { timeout: 180000 });
+  await page.fill('#callsign', 'Lab'); await page.click('[data-act="play"]');
+  await page.waitForFunction(() => window.__wreckline.state.roster.size > 0, null, { timeout: 30000 });
+  await page.locator('[data-act="start"]').dispatchEvent('pointerdown');
+  await page.waitForFunction(() => window.__wreckline.state.phase === 'race', null, { timeout: 90000 });
+  await sleep(4000);
+  await page.evaluate(() => { document.querySelector('#hud').style.opacity = '0.0'; });
+  for (const name of wanted) {
+    await page.evaluate(({ name, advance }) => {
+      const g = window.__wreckline, r = g.renderer, fx = r.effects, s = g.state, me = s.cars.get(s.myId);
+      fx.update = fx.realUpdate || fx.update; fx.realUpdate = fx.update;
+      // Everything is staged relative to the camera, so it is in frame wherever the car is.
+      const look = new r.camera.position.constructor(); r.camera.getWorldDirection(look);
+      const fl = Math.hypot(look.x, look.z) || 1, f = [look.x / fl, look.z / fl], heading = Math.atan2(f[1], f[0]);
+      const at = (d, l = 0) => [r.camera.position.x + f[0] * (d + 9) - f[1] * l, r.camera.position.z + f[1] * (d + 9) + f[0] * l];
+      me.h = heading;
+      const tracer = { r: 1, g: 0.82, b: 0.5 };
+      if (g.labRocket) { r.scene.remove(g.labRocket); g.labRocket = null; }
+      for (let i = 0; i < 80; i++) fx.realUpdate(0.05, r.camera); // clear whatever is left over
+      if (name === 'vulcan') for (let i = 0; i < 5; i++) { fx.shot(...at(2.4), ...at(45, (i - 2) * 0.5), tracer, i % 2 === 0, true, 'vulcan'); fx.realUpdate(0.012, r.camera); }
+      if (name === 'scatter') for (let i = 0; i < 7; i++) fx.shot(...at(2.4), ...at(26, (i - 3) * 1.6), tracer, i % 3 === 0, true, 'scatter');
+      if (name === 'rail') fx.shot(...at(2.4), ...at(70, 1), tracer, true, true, 'rail');
+      if (name === 'cannon') fx.shot(...at(2.4), ...at(34, -1), tracer, true, true, 'cannon');
+      if (name === 'impact') { const [x, z] = at(16, 2); fx.impact(x, 1.1, z, -f[0], -f[1]); }
+      if (name === 'nitro') { const [x, z] = at(-2.5); fx.nitroKick(x, z); }
+      if (name === 'rocket') {
+        const rocket = r.projectiles.makeRocket(), [x, z] = at(24, -3);
+        rocket.position.set(x, 1.3, z); rocket.rotation.y = -me.h; r.scene.add(rocket); g.labRocket = rocket;
+        for (let i = 0; i < 40; i++) { const [tx, tz] = at(24 - (40 - i) * 0.5, -3); fx.rocketTrail(tx, 1.3, tz, me.h); fx.realUpdate(1 / 60, r.camera); }
+      }
+      if (name === 'reticle') {
+        document.querySelector('#hud').style.opacity = '1';
+        g.hud.reticle = g.hud.realReticle || g.hud.reticle; g.hud.realReticle = g.hud.reticle;
+        g.hud.reticle({ x: 560, y: 250 }, 'Kessler', 46);
+        g.hud.reticle = () => {};
+      }
+      if (name.startsWith('boom')) { const [x, z] = at(24, 2); fx.explosion(x, z, 1, 24); }
+      for (let t = 0; t < advance; t += 1 / 120) fx.realUpdate(1 / 120, r.camera);
+      fx.update = () => {};
+      fx.shake = 0; fx.flash = 0;
+      // Hold the camera where the effect was staged.
+      g.updateCamera = () => {};
+    }, { name, advance: SCENARIOS[name] });
+    await sleep(6500);
+    await page.screenshot({ path: path.join(out, `fx-${name}.png`) });
+    console.log('captured', name);
+  }
+} finally {
+  await browser.close();
+  server.kill();
+}

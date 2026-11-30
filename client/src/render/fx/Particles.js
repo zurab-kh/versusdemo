@@ -13,19 +13,21 @@ void main(){
 // (additive fire) and a greyscale mask tinted by the particle colour (alpha-blended smoke).
 const FRAG = `
 varying vec4 vColor; varying float vRot;
-uniform sampler2D map; uniform int uMode;
+uniform sampler2D map; uniform int uMode; uniform float uGain;
 void main(){
   vec2 p = gl_PointCoord - 0.5;
   if (uMode == 0) {
     float a = smoothstep(0.5, 0.0, length(p));
-    gl_FragColor = vec4(vColor.rgb * a * vColor.a, a * vColor.a);
+    // A hot core inside a soft halo; the gain pushes it into HDR so bloom makes it glow.
+    a = a * a * 0.6 + smoothstep(0.22, 0.0, length(p)) * 0.9;
+    gl_FragColor = vec4(vColor.rgb * a * vColor.a * uGain, a * vColor.a);
     return;
   }
   float c = cos(vRot), s = sin(vRot);
   vec2 uv = vec2(p.x * c - p.y * s, p.x * s + p.y * c) + 0.5;
   if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) discard;
   vec4 t = texture2D(map, uv);
-  if (uMode == 1) gl_FragColor = vec4(t.rgb * vColor.rgb * vColor.a, 1.0);
+  if (uMode == 1) gl_FragColor = vec4(t.rgb * vColor.rgb * vColor.a * uGain, 1.0);
   else gl_FragColor = vec4(vColor.rgb, t.r * vColor.a * 0.62);
 }`;
 
@@ -36,7 +38,8 @@ void main(){
  *   mode 'smoke' – alpha-blended textured puffs that grow and drift
  */
 export class Particles {
-  constructor(scene, { capacity = 3500, mode = 'dot', texture = null } = {}) {
+  /** @param gain brightness multiplier for the additive looks (values above 1 bloom) */
+  constructor(scene, { capacity = 3500, mode = 'dot', texture = null, gain = 1 } = {}) {
     this.capacity = capacity;
     this.cursor = 0;
     const f = (n) => new Float32Array(capacity * n);
@@ -54,7 +57,7 @@ export class Particles {
     const textured = mode !== 'dot' && texture;
     this.material = new THREE.ShaderMaterial({
       vertexShader: VERT, fragmentShader: FRAG,
-      uniforms: { uScale: { value: 600 }, map: { value: texture }, uMode: { value: !textured ? 0 : mode === 'fire' ? 1 : 2 } },
+      uniforms: { uScale: { value: 600 }, uGain: { value: gain }, map: { value: texture }, uMode: { value: !textured ? 0 : mode === 'fire' ? 1 : 2 } },
       transparent: true, depthWrite: false,
       blending: this.smoke && textured ? THREE.NormalBlending : THREE.AdditiveBlending,
     });

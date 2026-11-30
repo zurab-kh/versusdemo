@@ -1,5 +1,6 @@
 import { DT } from '../../shared/constants.js';
 import { Room } from './Room.js';
+import { config } from '../config.js';
 
 const CODE = /^[a-zA-Z0-9_-]{1,24}$/;
 
@@ -26,7 +27,7 @@ export class RoomManager {
   }
 
   create(code, isPublic = false) {
-    const room = new Room(code);
+    const room = new Room(code, Date.now(), config.lobbySeconds ? { lobbySeconds: config.lobbySeconds } : {});
     room.public = isPublic;
     this.rooms.set(code, room);
     return room;

@@ -16,12 +16,15 @@ export const CHASSIS_IDS = Object.keys(CHASSIS);
 /**
  * Primary guns (all hitscan, fired with FIRE).
  * pellets: rays per trigger pull · pierce: passes through cars · splash: blast at the impact.
+ * heat/cool/overheat: barrel heat per shot, cooling per second, lock-out seconds when it boils over.
+ * falloff: share of damage left at maximum range · knock: shove given to whoever is hit.
+ * charge: seconds the trigger must be held before the shot breaks.
  */
 export const GUNS = Object.freeze({
-  vulcan: { damage: 3.6, interval: 0.11, range: 78, cone: 0.2, spread: 0.035, pellets: 1 },
-  scatter: { damage: 3.5, interval: 0.78, range: 36, cone: 0.34, spread: 0.15, pellets: 7 },
-  rail: { damage: 36, interval: 1.25, range: 150, cone: 0.13, spread: 0.004, pellets: 1, pierce: true },
-  cannon: { damage: 13, interval: 0.42, range: 96, cone: 0.17, spread: 0.02, pellets: 1, splash: 5.5, splashDamage: 6 },
+  vulcan: { damage: 3.9, interval: 0.1, range: 78, cone: 0.2, spread: 0.035, pellets: 1, heat: 0.03, cool: 0.4, overheat: 1.7 },
+  scatter: { damage: 4.4, interval: 0.78, range: 38, cone: 0.34, spread: 0.15, pellets: 7, falloff: 0.55, knock: 1.6 },
+  rail: { damage: 40, interval: 1.0, range: 150, cone: 0.13, spread: 0.004, pellets: 1, pierce: true, charge: 0.4, knock: 3 },
+  cannon: { damage: 13, interval: 0.42, range: 96, cone: 0.17, spread: 0.02, pellets: 1, splash: 5.5, splashDamage: 6, knock: 2.2 },
 });
 export const GUN_IDS = Object.keys(GUNS);
 

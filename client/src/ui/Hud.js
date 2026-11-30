@@ -5,6 +5,7 @@ import { esc, formatTime, setHtml, setText } from './dom.js';
 import { t } from '../core/i18n.js';
 import { myCar, myInfo } from '../core/GameState.js';
 import { Minimap } from './Minimap.js';
+import { GUNS } from '@shared/garage/loadout.js';
 
 const GUN_ICONS = { vulcan: '⁍', scatter: '⁘', rail: '━', cannon: '◉' };
 import { KillFeed } from './KillFeed.js';
@@ -28,13 +29,23 @@ export class Hud {
       <div class="flashfx" data-el="flashfx"></div>
       <div class="dmg-layer" data-el="dmg"></div>
       <div class="lock" data-el="lock" hidden></div>
+      <div class="reticle" data-el="reticle" hidden>
+        <svg viewBox="-60 -60 120 120" aria-hidden="true">
+          <circle class="ring" r="50"/>
+          <g class="brackets"><path d="M-44 -26 V-44 H-26"/><path d="M44 -26 V-44 H26"/><path d="M-44 26 V44 H-26"/><path d="M44 26 V44 H26"/></g>
+          <g class="ticks"><path d="M0 -58 V-46"/><path d="M0 58 V46"/><path d="M-58 0 H-46"/><path d="M58 0 H46"/></g>
+          <path class="pip" d="M0 -7 L7 0 L0 7 L-7 0 Z"/>
+        </svg>
+        <div class="tag-line" data-el="reticleText"></div>
+      </div>
       <div class="incoming" data-el="incoming" hidden></div>
       <div class="center-msg" data-el="center"></div>
       <div class="picker" data-el="picker" hidden></div>
       <div class="vitals panel">
         <div class="bar hp"><i data-el="hp"></i><span><b data-l="hull"></b><b class="num" data-el="hpText"></b></span></div>
         <div class="bar sh thin" data-el="shWrap"><i data-el="sh"></i></div>
-        <div class="bar nx thin"><i data-el="nitro"></i></div>
+        <div class="bar nx" data-el="nitroWrap"><i data-el="nitro"></i><span><b data-el="nitroText"></b></span></div>
+        <div class="bar heat thin" data-el="heatWrap"><i data-el="heat"></i></div>
         <div class="bar dr thin" data-el="driftWrap"><i data-el="drift"></i></div>
         <div class="slots" data-el="slots"></div>
       </div>
@@ -77,10 +88,21 @@ export class Hud {
     this.el.flashfx.style.opacity = flash.toFixed(2);
   }
 
+  /** Lock-on reticle over the car the next rocket will chase (screen pixels, already unscaled). */
+  reticle(at, name, metres) {
+    const el = this.el.reticle;
+    if (!at) { el.hidden = true; this.reticleFor = ''; return; }
+    if (this.reticleFor !== name) { this.reticleFor = name; el.classList.remove('acquire'); void el.offsetWidth; el.classList.add('acquire'); }
+    el.hidden = false;
+    const size = Math.max(54, Math.min(150, 3400 / Math.max(12, metres)));
+    el.style.transform = `translate(${at.x}px, ${at.y}px)`;
+    el.style.setProperty('--size', size + 'px');
+    setText(this.el.reticleText, `${name} · ${Math.round(metres)} m`);
+  }
+
   /** Rocket HUD: who the next rocket will chase, and whether one is chasing you. */
   rocketStatus(lockName, incoming) {
-    this.el.lock.hidden = !lockName;
-    if (lockName) setText(this.el.lock, '◈ ' + t('locked') + ' · ' + lockName);
+    this.el.lock.hidden = true; // the reticle itself now carries the lock information
     this.el.incoming.hidden = !incoming;
     if (incoming) setText(this.el.incoming, '⚠ ' + t('incoming'));
   }
@@ -105,6 +127,15 @@ export class Hud {
     el.shWrap.style.display = info.shieldMax ? '' : 'none';
     if (info.shieldMax) el.sh.style.width = (car.shield / info.shieldMax) * 100 + '%';
     el.nitro.style.width = car.nitro * 100 + '%';
+    const locked = this.nitroLocked;
+    el.nitroWrap.classList.toggle('locked', locked);
+    setText(el.nitroText, locked ? t('nitroReloading') : t('nitro'));
+    // Gun gauge: barrel heat for rotary guns, charge for the railgun.
+    const gun = GUNS[info.gun] || GUNS.vulcan, gauge = gun.heat ? me.heat : gun.charge ? Math.min(1, me.charge / gun.charge) : 0;
+    el.heatWrap.style.display = gun.heat || gun.charge ? '' : 'none';
+    el.heat.style.width = gauge * 100 + '%';
+    el.heatWrap.classList.toggle('over', !!me.overheated);
+    el.heatWrap.classList.toggle('charge', !!gun.charge);
     el.drift.style.width = drift * 100 + '%';
     el.driftWrap.classList.toggle('charged', drift > 0.3);
     el.xp.style.width = Math.min(100, (me.xp / me.need) * 100) + '%';

@@ -45,6 +45,7 @@ export default {
   w_vulcan: 'vulcan', w_scatter: 'buckshot', w_rail: 'railgun', w_cannon: 'autocannon',
   settings: 'Settings', close: 'Close', volMusic: 'Music', volSfx: 'Effects', sound: 'Sound', soundOn: 'On', soundOff: 'Muted',
   graphics: 'Graphics', q_low: 'Low', q_medium: 'Medium', q_high: 'High', q_ultra: 'Ultra', language: 'Language', ctlSettings: 'Settings and volume',
+  nitroReloading: 'Nitro recharging', overheat: 'Gun overheated!',
   upg: {
     mg_damage: ['Hollow Points', '+25% primary gun damage'],
     mg_rate: ['Twin Feed', '+22% rate of fire'],

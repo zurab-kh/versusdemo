@@ -25,10 +25,11 @@ export class Projectiles {
       group.add(new THREE.Mesh(new THREE.ConeGeometry(0.3, 1.6, 8).rotateZ(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xffe2a0 })));
     }
     const flare = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.glow, color: 0xffa040, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true }));
-    flare.position.x = -1.4; flare.scale.setScalar(4.2);
+    flare.material.color.setRGB(3.4, 1.7, 0.5);
+    flare.position.x = -1.4; flare.scale.setScalar(3.4);
     group.add(flare);
     // Engine plume: two crossed flame cards, like the nitro jets but hotter and longer.
-    const plume = this.assets.texture('vfxJet');
+    const plume = this.assets.texture('fxPlume') ? null : this.assets.texture('vfxJet');
     if (plume) {
       const material = new THREE.MeshBasicMaterial({ map: plume, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, side: THREE.DoubleSide });
       for (const twist of [0, Math.PI / 2]) {

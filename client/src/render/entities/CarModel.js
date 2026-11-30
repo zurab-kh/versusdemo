@@ -82,6 +82,7 @@ export function createCarModel(assets, colorHex, bodyIndex = 1) {
   }
 
   const flash = new THREE.Sprite(new THREE.SpriteMaterial({ map: assets.texture('vfxMuzzle') || glowTex, color: 0xffe0b0, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true }));
+  flash.material.color.setRGB(3, 2.2, 1.1);
   flash.position.set(spec.muzzle[0] + 1.1, spec.muzzle[1], spec.muzzle[2]);
   flash.visible = false;
   body.add(flash);
