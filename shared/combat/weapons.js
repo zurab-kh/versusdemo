@@ -1,0 +1,23 @@
+/** Weapon tuning. Tier-indexed arrays use index = tier - 1. */
+export const WEAPONS = Object.freeze({
+  mg: { range: 78, cone: 0.2, spread: 0.035 },
+  rocket: {
+    speed: 86, turn: 3.0, life: 3.4, radius: 8,
+    lockRange: 140, lockCone: 0.55,
+    // Every car carries the basic launcher (index 0); the Hellfire upgrade adds three tiers.
+    damage: [32, 44, 57, 72],
+    cooldown: [7, 5, 3.8, 2.8],
+  },
+  mine: {
+    armTime: 0.7, trigger: 4.2, radius: 8, life: 30, maxActive: 3,
+    damage: [48, 62, 78],
+    cooldown: [5, 4, 3],
+  },
+  tesla: {
+    range: 24,
+    damage: [9, 14, 20],
+    interval: [1.6, 1.4, 1.2],
+  },
+  ram: { minSpeed: 14, damagePerSpeed: 0.55 },
+  pickup: { heal: 35, respawn: 12, radius: 3.6 },
+});

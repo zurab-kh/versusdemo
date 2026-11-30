@@ -1,0 +1,62 @@
+import { INPUT } from '../../../shared/constants.js';
+import { WEAPONS } from '../../../shared/combat/weapons.js';
+import { clamp, wrapAngle } from '../../../shared/math.js';
+import { findTarget } from '../systems/weapons.js';
+import { applyChoice } from '../systems/progression.js';
+
+/**
+ * Racing-line follower with opportunistic combat. Bots drive the same car model as humans
+ * through the same input structure; `skill` only scales how hard they push the throttle.
+ * Finished human cars are parked on this autopilot as well.
+ */
+export function botSystem(world, dt) {
+  const { track } = world;
+  for (const car of world.cars.values()) {
+    if (!(car.bot || car.finished) || !car.alive) continue;
+    const ai = car.ai;
+    const speed = Math.hypot(car.vx, car.vz);
+
+    ai.laneTimer -= dt;
+    if (ai.laneTimer <= 0) {
+      ai.laneTimer = 1.5 + world.rng() * 3;
+      ai.lane = (world.rng() - 0.5) * (track.hw[car.ti] * 1.1);
+    }
+
+    const reach = car.ti + 5 + Math.floor(speed * 0.32);
+    const room = track.hw[track.wrap(reach)] - 3;
+    const ahead = track.pointAt(reach, clamp(ai.lane, -room, room));
+    const far = track.pointAt(car.ti + 14 + Math.floor(speed * 0.6), ai.lane);
+    const diff = wrapAngle(Math.atan2(ahead.z - car.z, ahead.x - car.x) - car.h);
+    const bend = Math.abs(wrapAngle(far.h - car.h));
+
+    const input = car.input;
+    input.st = clamp(diff * 2.4, -1, 1);
+    const cornerLimit = car.stats.maxSpeed * clamp(1.05 - bend * 0.55, 0.42, 1) * (car.finished ? 0.6 : car.skill);
+    input.th = speed > cornerLimit + 3 ? -0.7 : speed > cornerLimit ? 0 : 1;
+
+    let flags = 0;
+    if (!car.finished) {
+      if (bend < 0.12 && Math.abs(diff) < 0.08 && car.nitro > 0.6 && car.skill > 0.9) flags |= INPUT.NITRO;
+      if (findTarget(world, car, WEAPONS.mg.range * 0.9, WEAPONS.mg.cone * 1.2)) flags |= INPUT.FIRE;
+      if (car.stats.rocketTier && findTarget(world, car, 90, 0.3)) flags |= INPUT.ROCKET;
+      if (car.stats.mineTier && chasedBy(world, car)) flags |= INPUT.MINE;
+
+      if (car.choices) {
+        ai.pickTimer += dt;
+        if (ai.pickTimer > 1.2) { ai.pickTimer = 0; applyChoice(world, car, Math.floor(world.rng() * car.choices.length)); }
+      }
+    }
+    input.f = flags;
+  }
+}
+
+function chasedBy(world, car) {
+  for (const other of world.cars.values()) {
+    if (other === car || !other.alive) continue;
+    const dx = other.x - car.x, dz = other.z - car.z;
+    const dist = Math.hypot(dx, dz);
+    if (dist > 22 || dist < 4) continue;
+    if (Math.abs(wrapAngle(Math.atan2(dz, dx) - car.h)) > 2.4) return true;
+  }
+  return false;
+}

@@ -1,0 +1,44 @@
+/* Phones and tablets: on-screen controls, UI scaling and the rotate prompt. */
+#ui { zoom: var(--ui-scale, 1); }
+html, body, #stage { touch-action: none; overscroll-behavior: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
+
+/* Panels that can outgrow a small screen must stay scrollable by finger. */
+.lobby-col, .results-card, .menu-card, #lobby { touch-action: pan-y; }
+
+#touch { position: fixed; inset: 0; pointer-events: none; z-index: 5; }
+#touch[hidden] { display: none; }
+.pad { position: absolute; bottom: max(14px, env(safe-area-inset-bottom, 0px)); display: flex; gap: 12px; align-items: flex-end; pointer-events: none; }
+.pad.steer { left: max(16px, env(safe-area-inset-left, 0px)); }
+.pad.actions { right: max(16px, env(safe-area-inset-right, 0px)); flex-wrap: wrap; justify-content: flex-end; max-width: 46vw; }
+.tbtn {
+  pointer-events: auto; touch-action: none; width: clamp(54px, 9.5vw, 84px); aspect-ratio: 1; border-radius: 50%;
+  display: grid; place-items: center; align-content: center; font-size: clamp(18px, 3.4vw, 28px); line-height: 1; color: #fff;
+  border: 2px solid rgba(255, 255, 255, 0.35); background: rgba(12, 14, 30, 0.42);
+  backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px); user-select: none; -webkit-user-select: none;
+}
+.tbtn small { display: block; font: 800 9px var(--font); letter-spacing: 0.1em; text-transform: uppercase; opacity: 0.85; margin-top: 3px; }
+.tbtn.big { width: clamp(72px, 13vw, 116px); font-size: clamp(26px, 5vw, 42px); }
+.tbtn.nitro { border-color: rgba(79, 216, 255, 0.8); background: rgba(20, 90, 140, 0.45); }
+.tbtn.brake { border-color: rgba(255, 90, 90, 0.7); }
+.tbtn.down { background: rgba(255, 255, 255, 0.32); transform: scale(0.94); }
+.tbtn.off { opacity: 0.28; }
+
+/* Touch layouts keep the thumbs' corners clear: vitals move up, the minimap goes top-centre. */
+body.touch .vitals { left: 18px; bottom: auto; top: 96px; width: 250px; }
+body.touch .slots { display: none; }
+body.touch .xp { bottom: auto; top: 16px; width: min(360px, 30vw); }
+body.touch .speedo { bottom: auto; top: 196px; right: 18px; }
+body.touch .speedo .v { font-size: 46px; }
+body.touch .minimap { bottom: auto; top: 96px; right: auto; left: 18px; top: 190px; width: 150px; height: 150px; }
+body.touch .live-slip { display: none; }
+body.touch .lock { bottom: auto; top: 76px; }
+body.touch .feed { display: none; }
+body.touch .controls { display: none; }
+
+#rotate {
+  position: fixed; inset: 0; z-index: 20; display: none; place-items: center; text-align: center; padding: 24px;
+  background: rgba(7, 8, 18, 0.96); color: var(--text); font: 800 20px var(--font); letter-spacing: 0.06em;
+}
+#rotate b { display: block; font-size: 64px; margin-bottom: 14px; animation: rotate-hint 1.6s ease-in-out infinite; }
+@keyframes rotate-hint { 50% { transform: rotate(90deg); } }
+@media (orientation: portrait) and (pointer: coarse) { #rotate { display: grid; } }

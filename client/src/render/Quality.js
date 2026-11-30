@@ -1,0 +1,47 @@
+/**
+ * Render quality presets and the logic that picks one. The game starts on the saved (or
+ * highest) preset and steps down by itself if the device cannot hold a smooth frame rate;
+ * the player can also cycle presets by hand.
+ */
+export const PRESETS = [
+  { id: 'low', pixelRatio: 0.75, msaa: 0, bloom: false, vignette: true, shadows: 0 },
+  { id: 'medium', pixelRatio: 1, msaa: 2, bloom: true, vignette: true, shadows: 1024 },
+  { id: 'high', pixelRatio: 1.5, msaa: 4, bloom: true, vignette: true, shadows: 2048 },
+];
+const KEY = 'wreckline.quality';
+const SLOW_FRAME = 1 / 42, WINDOW = 150;
+
+export class Quality {
+  constructor(onChange) {
+    this.onChange = onChange;
+    const forced = new URLSearchParams(location.search).get('quality');
+    let saved = null;
+    try { saved = localStorage.getItem(KEY); } catch { /* storage unavailable */ }
+    const start = PRESETS.findIndex((p) => p.id === (forced || saved));
+    // Handhelds start one step down: their screens are dense and their GPUs run hot.
+    const handheld = window.matchMedia?.('(pointer: coarse)').matches;
+    this.index = start >= 0 ? start : PRESETS.length - (handheld ? 2 : 1);
+    /** A hand-picked or forced preset is never overridden by the automatic step-down. */
+    this.locked = !!forced;
+    this.slow = 0;
+  }
+
+  get preset() { return PRESETS[this.index]; }
+
+  set(index, byPlayer) {
+    this.index = Math.max(0, Math.min(PRESETS.length - 1, index));
+    this.slow = 0;
+    if (byPlayer) { this.locked = true; try { localStorage.setItem(KEY, this.preset.id); } catch { /* ignore */ } }
+    this.onChange(this.preset);
+  }
+
+  /** Player shortcut: low → medium → high → low. */
+  cycle() { this.set((this.index + 1) % PRESETS.length, true); return this.preset.id; }
+
+  /** Feed every frame's duration; drops one preset after a sustained run of slow frames. */
+  sample(dt) {
+    if (this.locked || this.index === 0) return;
+    this.slow = dt > SLOW_FRAME ? this.slow + 1 : Math.max(0, this.slow - 2);
+    if (this.slow >= WINDOW) this.set(this.index - 1, false);
+  }
+}

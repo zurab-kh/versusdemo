@@ -1,0 +1,33 @@
+{
+  "name": "wreckline",
+  "version": "0.4.0",
+  "private": true,
+  "description": "WRECKLINE — multiplayer combat racing by Kyneta (MVP)",
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "start": "node server/index.js",
+    "test": "node --test tests/unit/*.test.mjs",
+    "test:e2e": "npm run build:web && node tests/e2e/multiplayer.e2e.mjs",
+    "screenshots": "node tests/e2e/capture.mjs",
+    "build:hosted": "TARGET=hosted node scripts/build-client.mjs",
+    "test:e2e:hosted": "npm run build:hosted && node tests/e2e/hosted.e2e.mjs",
+    "build:assets": "bash scripts/build-assets.sh",
+    "build:p2p": "TARGET=p2p node scripts/build-client.mjs",
+    "build:web": "TARGET=web node scripts/build-client.mjs",
+    "build": "npm run build:web",
+    "test:e2e:p2p": "npm run build:p2p && node tests/e2e/p2p.e2e.mjs"
+  },
+  "dependencies": {
+    "three": "0.170.0",
+    "ws": "8.18.0",
+    "esbuild": "^0.24.0"
+  },
+  "devDependencies": {
+    "@gltf-transform/cli": "^4.1.0",
+    "peer": "^1.0.2",
+    "peerjs": "^1.5.4"
+  }
+}

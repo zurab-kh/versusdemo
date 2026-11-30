@@ -1,0 +1,25 @@
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+const names = new URLSearchParams(location.search).get('m').split(',');
+const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+renderer.setSize(1500, 1000); document.body.appendChild(renderer.domElement);
+const scene = new THREE.Scene(); scene.background = new THREE.Color(0x30343c);
+scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.04).texture;
+const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
+const info = {};
+await Promise.all(names.map(async (n, i) => {
+  const gltf = await loader.loadAsync('/assets/models/' + n + '.glb');
+  const box = new THREE.Box3().setFromObject(gltf.scene);
+  let tris = 0; gltf.scene.traverse(o => { if (o.isMesh) tris += o.geometry.index.count / 3; });
+  info[n] = { min: box.min.toArray().map(v => +v.toFixed(2)), max: box.max.toArray().map(v => +v.toFixed(2)), tris };
+  const g = new THREE.Group(); g.add(gltf.scene);
+  g.position.set((i % 3) * 1.6 - 1.6, 0, Math.floor(i / 3) * 1.6 - 1.2);
+  const mk = (c, x, z) => { const m = new THREE.Mesh(new THREE.SphereGeometry(0.05), new THREE.MeshBasicMaterial({ color: c })); m.position.set(x, 0, z); g.add(m); };
+  mk(0xff0000, 0.7, 0); mk(0x0000ff, 0, 0.7);
+  scene.add(g);
+}));
+const cam = new THREE.PerspectiveCamera(40, 1.5, 0.1, 100);
+cam.position.set(3.2, 3.6, 4.6); cam.lookAt(0, 0, 0); renderer.render(scene, cam);
+window.info = info; window.ready = true;

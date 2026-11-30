@@ -1,0 +1,251 @@
+import * as THREE from 'three';
+import { ribbon, span } from './ribbon.js';
+
+const SKY_VERT = `varying vec3 vDir; void main(){ vDir = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`;
+// The panorama covers the half of the sky around the sun; the back half reuses its sun-free
+// left and right thirds with a soft cross-fade, so there is one sun and no visible seam.
+const SKY_FRAG = `
+varying vec3 vDir;
+uniform sampler2D map;
+uniform float sunAngle;
+const float PI = 3.14159265;
+vec3 pano(float u, float v){ return texture2D(map, vec2(u, v)).rgb; }
+void main(){
+  vec3 d = normalize(vDir);
+  float a = atan(d.z, d.x) - sunAngle;
+  a = atan(sin(a), cos(a));
+  float elev = asin(clamp(d.y, -1.0, 1.0)) / (PI * 0.5);
+  float v = clamp(0.135 + elev * 1.45, 0.0, 0.995);
+  vec3 col;
+  if (abs(a) <= PI * 0.5) {
+    col = pano(a / PI + 0.5, v);
+  } else {
+    float s = a > 0.0 ? (a - PI * 0.5) / PI : 1.0 - (-a - PI * 0.5) / PI;
+    col = mix(pano(1.0 - 0.6 * s, v), pano(0.6 * (1.0 - s), v), smoothstep(0.3, 0.7, s));
+  }
+  col = mix(vec3(0.03, 0.02, 0.07), col, smoothstep(-0.07, -0.01, elev));
+  gl_FragColor = vec4(col, 1.0);
+}`;
+
+const WATER_VERT = `varying vec3 vWorld; void main(){ vec4 w = modelMatrix * vec4(position, 1.0); vWorld = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`;
+const WATER_FRAG = `
+varying vec3 vWorld;
+uniform float time; uniform vec3 sunDir; uniform vec3 eye; uniform float shoreZ;
+void main(){
+  vec3 view = normalize(vWorld - eye);
+  float dist = length(vWorld.xz - eye.xz);
+  float ripple = sin(vWorld.x * 0.11 + time * 1.3) * sin(vWorld.z * 0.07 - time * 0.9) + sin((vWorld.x + vWorld.z) * 0.31 + time * 2.1) * 0.5;
+  vec3 n = normalize(vec3(ripple * 0.09, 1.0, ripple * 0.07));
+  vec3 r = reflect(view, n);
+  float sun = pow(max(dot(r, normalize(sunDir)), 0.0), 60.0);
+  float fres = pow(1.0 - max(dot(-view, n), 0.0), 3.0);
+  // Turquoise shallows fade into deep blue; the sunset sky tints grazing angles.
+  float out_ = max(0.0, vWorld.z - shoreZ);
+  vec3 shallow = vec3(0.05, 0.62, 0.66), deep = vec3(0.02, 0.12, 0.34), sky = vec3(0.95, 0.42, 0.5);
+  vec3 col = mix(shallow, deep, smoothstep(0.0, 260.0, out_));
+  col = mix(col, sky, fres * 0.7) + vec3(1.0, 0.72, 0.45) * sun * 2.2 + vec3(0.5, 0.9, 0.9) * max(ripple, 0.0) * 0.07;
+  // Foam: two soft bands that breathe in and out along the beach.
+  float foam = smoothstep(9.0, 0.0, abs(out_ - 5.0 - sin(time * 0.9 + vWorld.x * 0.05) * 4.0)) * (0.55 + 0.45 * sin(vWorld.x * 0.7 + time * 2.0));
+  foam += smoothstep(5.0, 0.0, abs(out_ - 20.0 - sin(time * 0.7 + vWorld.x * 0.03 + 2.0) * 6.0)) * 0.35;
+  col = mix(col, vec3(1.0), clamp(foam, 0.0, 0.85));
+  col = mix(col, vec3(0.78, 0.4, 0.5), smoothstep(700.0, 2300.0, dist));
+  gl_FragColor = vec4(col, 1.0);
+}`;
+
+function box(target, x, z, w, d, h, yaw, tile) {
+  const c = Math.cos(yaw), s = Math.sin(yaw);
+  const corner = (lx, lz) => [x + lx * c - lz * s, z + lx * s + lz * c];
+  const p = [corner(-w / 2, -d / 2), corner(w / 2, -d / 2), corner(w / 2, d / 2), corner(-w / 2, d / 2)];
+  const sides = [[p[0], p[1], w], [p[1], p[2], d], [p[2], p[3], w], [p[3], p[0], d]];
+  for (const [a, b, len] of sides) {
+    const base = target.pos.length / 3;
+    target.pos.push(a[0], 0, a[1], b[0], 0, b[1], b[0], h, b[1], a[0], h, a[1]);
+    const u = Math.max(1, Math.round(len / tile)), v = Math.max(1, Math.round(h / tile));
+    target.uv.push(0, 0, u, 0, u, v, 0, v);
+    target.idx.push(base, base + 2, base + 1, base, base + 3, base + 2);
+  }
+  const base = target.roofPos.length / 3;
+  target.roofPos.push(p[0][0], h, p[0][1], p[1][0], h, p[1][1], p[2][0], h, p[2][1], p[3][0], h, p[3][1]);
+  target.roofIdx.push(base, base + 2, base + 1, base, base + 3, base + 2);
+}
+
+/** Sky, sun light, ground, ocean and the city around the circuit. */
+export function buildEnvironment(scene, track, assets) {
+  let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
+  for (let i = 0; i < track.n; i++) {
+    minX = Math.min(minX, track.px[i]); maxX = Math.max(maxX, track.px[i]);
+    minZ = Math.min(minZ, track.pz[i]); maxZ = Math.max(maxZ, track.pz[i]);
+  }
+  const cx = (minX + maxX) / 2, cz = (minZ + maxZ) / 2;
+  const coast = track.zones.find((z) => z.id === 'coast');
+  // The ocean lies beyond the coastal highway, on the +Z side of the map.
+  const shoreZ = maxZ + 62;
+
+  scene.background = new THREE.Color(0x0a0714);
+  scene.fog = new THREE.FogExp2(0x8a4a6e, 0.0007);
+
+  const sunAngle = Math.PI * 0.58;
+  const sunDir = new THREE.Vector3(Math.cos(sunAngle), 0.42, Math.sin(sunAngle)).normalize();
+  const skyMap = assets.texture('sky');
+  if (skyMap) {
+    skyMap.wrapS = skyMap.wrapT = THREE.ClampToEdgeWrapping;
+    const sky = new THREE.Mesh(
+      new THREE.SphereGeometry(2600, 48, 24),
+      new THREE.ShaderMaterial({ vertexShader: SKY_VERT, fragmentShader: SKY_FRAG, uniforms: { map: { value: skyMap }, sunAngle: { value: sunAngle } }, side: THREE.BackSide, depthWrite: false, fog: false }),
+    );
+    sky.position.set(cx, -30, cz);
+    sky.renderOrder = -10;
+    scene.add(sky);
+  }
+
+  // Golden hour: a warm key light, a rich sky fill and a cool rim from behind.
+  scene.add(new THREE.HemisphereLight(0xb9a8ff, 0x6a4a3a, 1.55));
+  const sun = new THREE.DirectionalLight(0xffb489, 3.1);
+  sun.position.copy(sunDir).multiplyScalar(400);
+  // The shadow camera is a small box that Renderer keeps centred on the action.
+  sun.shadow.mapSize.set(2048, 2048);
+  Object.assign(sun.shadow.camera, { left: -70, right: 70, top: 70, bottom: -70, near: 10, far: 600 });
+  sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.6;
+  sun.shadow.camera.updateProjectionMatrix();
+  scene.add(sun, sun.target);
+  const fill = new THREE.DirectionalLight(0x6fd6ff, 0.9);
+  fill.position.set(-sunDir.x * 300, 220, -sunDir.z * 300);
+  scene.add(fill);
+
+  const ground = new THREE.Mesh(
+    // Subdivided: one giant quad interpolates depth too coarsely and bleeds through the road.
+    new THREE.PlaneGeometry(7000, 7000, 56, 56).rotateX(-Math.PI / 2),
+    new THREE.MeshStandardMaterial({ map: assets.tiled('grass', 120), color: 0xb8c8a8, roughness: 0.95, metalness: 0, envMapIntensity: 0.15 }),
+  );
+  ground.position.set(cx, -0.35, cz);
+  ground.receiveShadow = true;
+  scene.add(ground);
+
+  // Paved aprons around the built-up stretches; everywhere else the track runs through grass.
+  const paving = new THREE.MeshStandardMaterial({ map: assets.tiled('dock', 1), color: 0xa7a3bb, roughness: 0.8, metalness: 0.15, envMapIntensity: 0.25, side: THREE.DoubleSide });
+  for (const zone of track.zones) {
+    if (zone.id !== 'downtown' && zone.id !== 'harbor' && zone.id !== 'tunnel') continue;
+    const { from, count } = span(zone, -6);
+    const apron = new THREE.Mesh(ribbon(track, ({ x, z, nx, nz, hw }, pos, uv) => {
+      const w = hw + (zone.id === 'harbor' ? 85 : 55);
+      pos.push(x + nx * w, -0.22, z + nz * w, x - nx * w, -0.22, z - nz * w);
+      uv.push((x + nx * w) / 40, (z + nz * w) / 40, (x - nx * w) / 40, (z - nz * w) / 40);
+    }, from, count), paving);
+    apron.receiveShadow = true;
+    scene.add(apron);
+  }
+
+  // Beach between the coastal highway and the water.
+  const sandMap = assets.tiled('sand', 1);
+  if (coast) {
+    const { from, count } = span(coast, -30);
+    const beach = new THREE.Mesh(
+      ribbon(track, ({ x, z, nx, nz, hw }, pos, uv) => {
+        const side = nz >= 0 ? 1 : -1;
+        const ex = x + nx * (hw + 0.6) * side, ez = z + nz * (hw + 0.6) * side;
+        pos.push(ex, -0.12, ez, ex, -0.12, shoreZ + 8);
+        uv.push(ex / 34, ez / 34, ex / 34, (shoreZ + 8) / 34);
+      }, from, count),
+      new THREE.MeshStandardMaterial({ map: sandMap, color: 0xd9c9d6, roughness: 0.95, side: THREE.DoubleSide }),
+    );
+    scene.add(beach);
+  }
+
+  const water = new THREE.Mesh(
+    new THREE.PlaneGeometry(9000, 4200, 48, 24).rotateX(-Math.PI / 2),
+    new THREE.ShaderMaterial({ vertexShader: WATER_VERT, fragmentShader: WATER_FRAG, uniforms: { time: { value: 0 }, sunDir: { value: sunDir }, eye: { value: new THREE.Vector3() }, shoreZ: { value: shoreZ } }, fog: false }),
+  );
+  water.position.set(cx, -0.2, shoreZ + 2100);
+  scene.add(water);
+
+  // City blocks: every tower is a box in one merged mesh per facade, so the skyline costs
+  // a handful of draw calls. Towers never stand on the road, the beach or the water.
+  const near = {};
+  const kinds = [
+    { pos: [], uv: [], idx: [], roofPos: [], roofIdx: [], map: 'facadeA' },
+    { pos: [], uv: [], idx: [], roofPos: [], roofIdx: [], map: 'facadeB' },
+  ];
+  let seed = 7;
+  const rand = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+  const step = 46;
+  for (let gx = minX - 420; gx < maxX + 420; gx += step) {
+    for (let gz = minZ - 420; gz < shoreZ - 40; gz += step) {
+      const x = gx + (rand() - 0.5) * 18, z = gz + (rand() - 0.5) * 18;
+      track.nearest(x, z, -1, near);
+      const i = near.index, dist = Math.hypot(x - track.px[i], z - track.pz[i]);
+      const zone = track.zoneAt(i).id;
+      const clearance = track.hw[i] + (zone === 'coast' ? 46 : zone === 'harbor' ? 60 : 24);
+      if (dist < clearance) continue;
+      if (zone === 'harbor' && dist < 170 && rand() < 0.75) continue;
+      if (zone === 'coast' && near.nz * (z - track.pz[i]) > 0 && dist < 400) continue; // keep the sea view open
+      if (rand() < 0.16) continue;
+      const downtown = zone === 'downtown' || zone === 'tunnel';
+      const w = 22 + rand() * 16, d = 22 + rand() * 16;
+      const tall = downtown ? 60 + rand() * 120 : 22 + rand() * 46;
+      const h = tall * (dist < 90 ? 0.75 : 1) + (rand() < 0.07 ? 90 : 0);
+      box(kinds[rand() < (downtown ? 0.7 : 0.3) ? 0 : 1], x, z, w, d, h, (rand() - 0.5) * 0.5, 22);
+    }
+  }
+  const roofMaterial = new THREE.MeshBasicMaterial({ color: 0x0a0a14, side: THREE.DoubleSide });
+  for (const kind of kinds) {
+    if (!kind.pos.length) continue;
+    const walls = new THREE.BufferGeometry();
+    walls.setAttribute('position', new THREE.Float32BufferAttribute(kind.pos, 3));
+    walls.setAttribute('uv', new THREE.Float32BufferAttribute(kind.uv, 2));
+    walls.setIndex(kind.idx);
+    const map = assets.tiled(kind.map, 1);
+    scene.add(new THREE.Mesh(walls, new THREE.MeshBasicMaterial({ map, color: map ? 0xe6dcea : 0x1c1830, side: THREE.DoubleSide })));
+    const roofs = new THREE.BufferGeometry();
+    roofs.setAttribute('position', new THREE.Float32BufferAttribute(kind.roofPos, 3));
+    roofs.setIndex(kind.roofIdx);
+    scene.add(new THREE.Mesh(roofs, roofMaterial));
+  }
+
+  // Offshore islands: tapered cliffs wrapped in the generated rock texture, grass on top.
+  const cliffMap = assets.tiled('cliff', 1);
+  const island = seededIslands(cx, shoreZ);
+  const cliffMaterial = new THREE.MeshStandardMaterial({ map: cliffMap, color: 0xf2e6e0, roughness: 0.9, metalness: 0, envMapIntensity: 0.2 });
+  const capMaterial = new THREE.MeshStandardMaterial({ map: assets.tiled('grass', 1), color: 0xcfe0b8, roughness: 0.95 });
+  for (const { x, z, radius, height } of island) {
+    const body = new THREE.CylinderGeometry(radius * 0.72, radius, height, 18, 3, true);
+    const p = body.attributes.position, uv = body.attributes.uv;
+    for (let i = 0; i < p.count; i++) {
+      // Break the silhouette so no two islands look like the same cylinder.
+      const wobble = 1 + 0.16 * Math.sin(p.getY(i) * 0.09 + Math.atan2(p.getZ(i), p.getX(i)) * 3 + x);
+      p.setX(i, p.getX(i) * wobble); p.setZ(i, p.getZ(i) * wobble);
+      uv.setXY(i, uv.getX(i) * Math.max(2, Math.round(radius / 22)), uv.getY(i) * Math.max(1, Math.round(height / 45)));
+    }
+    body.computeVertexNormals();
+    const cliff = new THREE.Mesh(body, cliffMaterial);
+    cliff.position.set(x, height / 2 - 2, z);
+    const cap = new THREE.Mesh(new THREE.CircleGeometry(radius * 0.8, 18).rotateX(-Math.PI / 2), capMaterial);
+    cap.material.map?.repeat.set(4, 4);
+    cap.position.set(x, height - 2.05, z);
+    scene.add(cliff, cap);
+  }
+
+  return {
+    center: new THREE.Vector3(cx, 0, cz),
+    shoreZ, sunDir, sun, islands: island,
+    update(time, camera) {
+      water.material.uniforms.time.value = time;
+      water.material.uniforms.eye.value.copy(camera.position);
+    },
+  };
+}
+
+/** Deterministic island layout in the bay, so every player sees the same horizon. */
+function seededIslands(cx, shoreZ) {
+  let seed = 4242;
+  const rand = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+  const islands = [];
+  for (let i = 0; i < 9; i++) {
+    islands.push({
+      x: cx - 900 + i * 220 + (rand() - 0.5) * 120,
+      z: shoreZ + 190 + rand() * 520,
+      radius: 38 + rand() * 60,
+      height: 40 + rand() * 95,
+    });
+  }
+  return islands;
+}

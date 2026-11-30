@@ -1,0 +1,60 @@
+import { CAR_FLAG } from '../../shared/constants.js';
+import { S } from '../../shared/protocol.js';
+import { round2 } from '../../shared/math.js';
+import { xpToNext } from '../../shared/progression/xp.js';
+
+/** Fast-changing world state shared by every client in the room (built once per send). */
+export function encodeWorld(room) {
+  const { world } = room;
+  const cars = [];
+  for (const c of world.cars.values()) {
+    const flags = (c.alive ? CAR_FLAG.ALIVE : 0) | (c.protect > 0 ? CAR_FLAG.PROTECTED : 0)
+      | (c.boosting ? CAR_FLAG.NITRO : 0) | (c.finished ? CAR_FLAG.FINISHED : 0) | (c.firing ? CAR_FLAG.FIRING : 0);
+    cars.push([c.id, round2(c.x), round2(c.z), round2(c.h), round2(c.vx), round2(c.vz),
+      Math.ceil(c.hp), Math.ceil(c.shield), flags, Math.round(c.input.st * 10)]);
+  }
+  let pads = 0;
+  world.pickups.forEach((p, i) => { if (p.timer <= 0) pads |= 1 << i; });
+  return {
+    t: S.SNAPSHOT,
+    k: room.tickCount,
+    ph: room.phase,
+    tm: Math.round(room.timer * 10) / 10,
+    rt: round2(world.time),
+    c: cars,
+    r: world.rockets.map((r) => [r.id, round2(r.x), round2(r.z), round2(r.h), r.target, r.owner]),
+    m: world.mines.map((m) => [m.id, round2(m.x), round2(m.z), m.arm <= 0 ? 1 : 0, m.owner]),
+    p: pads,
+  };
+}
+
+/** Private per-driver state: exact physics body for reconciliation, progression and wallet. */
+export function encodeSelf(room, player) {
+  const car = room.world.cars.get(player.carId);
+  const bet = room.pool.staked(player);
+  if (!car) return { id: 0, bal: player.balance, bet };
+  return {
+    id: car.id,
+    ack: car.ack,
+    s: [car.x, car.z, car.h, car.vx, car.vz, car.nitro, car.ti, car.pad],
+    xp: Math.floor(car.xp), need: xpToNext(car.level), lvl: car.level,
+    ch: car.choices, pend: car.pending, up: car.up,
+    cdr: round2(car.cd.rocket), cdm: round2(car.cd.mine),
+    bal: player.balance, bet,
+  };
+}
+
+/** Slow-changing data: who is in the room, standings, loadouts and the betting market. */
+export function encodeRoster(room) {
+  const cars = [];
+  for (const c of room.world.cars.values()) {
+    cars.push({
+      id: c.id, name: c.name, color: c.color, bot: c.bot,
+      lvl: c.level, kills: c.kills, deaths: c.deaths,
+      lap: Math.max(0, c.lapsDone), place: c.place,
+      maxHp: c.stats.maxHp, shieldMax: c.stats.shieldMax,
+      up: c.up, fin: c.finished, ft: round2(c.finishTime),
+    });
+  }
+  return { t: S.ROSTER, cars, pool: room.pool.view(), humans: room.players.size, owner: room.owner ? room.owner.carId : 0 };
+}

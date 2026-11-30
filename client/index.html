@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <title>WRECKLINE — Kyneta</title>
+  <meta name="description" content="WRECKLINE: multiplayer combat racing by Kyneta.">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='6' fill='%23070812'/><path d='M5 9l5 14 6-10 6 10 5-14' fill='none' stroke='%2322e1ff' stroke-width='3'/></svg>">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Exo+2:ital,wght@0,400;0,700;0,800;1,800;1,900&display=swap">
+  <link rel="stylesheet" href="./styles/base.css">
+  <link rel="stylesheet" href="./styles/menu.css">
+  <link rel="stylesheet" href="./styles/lobby.css">
+  <link rel="stylesheet" href="./styles/betting.css">
+  <link rel="stylesheet" href="./styles/hud.css">
+  <link rel="stylesheet" href="./styles/results.css">
+  <link rel="stylesheet" href="./styles/touch.css">
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "/vendor/three/three.module.min.js",
+      "three/addons/": "/vendor/three-addons/",
+      "@shared/": "/shared/"
+    }
+  }
+  </script>
+</head>
+<body>
+  <canvas id="stage" aria-label="WRECKLINE game view"></canvas>
+  <div id="vignette"></div>
+
+  <!-- Each layer is owned by one module in src/ui/. -->
+  <div id="ui">
+    <section id="hud" class="layer" hidden></section>
+    <section id="lobby" class="layer" hidden></section>
+    <section id="results" class="layer" hidden></section>
+    <section id="menu" class="layer"></section>
+    <div id="toasts"></div>
+  </div>
+
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

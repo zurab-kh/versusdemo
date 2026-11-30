@@ -1,0 +1,20 @@
+#results { display: grid; place-items: center; background: radial-gradient(ellipse at center, rgba(7, 8, 18, 0.55), rgba(7, 8, 18, 0.9)); }
+#results[hidden] { display: none; }
+.results-card { width: min(680px, calc(100vw - 32px)); padding: 24px; max-height: calc(100vh - 32px); overflow: auto; }
+.results-head { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; margin-bottom: 14px; }
+.results-head h2 { font-size: 34px; font-weight: 900; }
+.results-table { display: grid; gap: 5px; }
+.res-row { display: grid; grid-template-columns: 34px auto 1fr 78px 50px 50px; gap: 10px; align-items: center; padding: 8px 10px; border-radius: 8px; background: rgba(255, 255, 255, 0.04); animation: card 0.3s backwards; }
+.res-row.me { outline: 1px solid rgba(34, 225, 255, 0.55); background: rgba(34, 225, 255, 0.08); }
+.res-row.p1 { background: linear-gradient(90deg, rgba(255, 210, 63, 0.22), rgba(255, 210, 63, 0.03)); }
+.res-row .pl { font-size: 20px; font-weight: 900; font-style: italic; }
+.res-row.p1 .pl { color: var(--gold); }
+.res-row .nm { font-weight: 700; }
+.res-head { background: none; color: var(--muted); font-size: 10.5px; letter-spacing: 0.16em; text-transform: uppercase; font-weight: 700; padding-top: 0; padding-bottom: 0; }
+.payout { margin-top: 16px; padding: 14px 16px; border-radius: 10px; display: flex; justify-content: space-between; align-items: center; gap: 12px; border: 1px solid var(--line); }
+.payout.won { border-color: rgba(124, 255, 91, 0.6); background: rgba(124, 255, 91, 0.08); }
+.payout.lost { border-color: rgba(255, 61, 129, 0.4); background: rgba(255, 61, 129, 0.06); }
+.payout .amt { font-size: 32px; font-weight: 900; font-style: italic; }
+.payout.won .amt { color: var(--green); text-shadow: 0 0 20px rgba(124, 255, 91, 0.6); }
+.payout.lost .amt { color: var(--pink); }
+.results-foot { margin-top: 14px; display: flex; justify-content: space-between; color: var(--muted); font-size: 13px; }
