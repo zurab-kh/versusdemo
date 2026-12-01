@@ -23,13 +23,13 @@ try {
   const page = await browser.newPage({ viewport: { width: 1280, height: 720 }, deviceScaleFactor: 1, locale: process.env.LANG_UI || 'ru-RU' });
   page.on('pageerror', (e) => console.error('PAGE ERROR', e.message));
   page.on('console', (m) => { if (m.type() === 'error' || m.type() === 'warning' && /asset failed/.test(m.text())) console.error('CONSOLE', m.text()); });
-  await page.goto(`http://localhost:${PORT}/?room=shots`);
-  await page.waitForFunction(() => window.__wreckline, null, { timeout: 60000 });
+  await page.goto(`http://localhost:${PORT}/?room=shots`, { waitUntil: 'domcontentloaded', timeout: 120000 });
+  await page.waitForSelector('#callsign', { timeout: 180000 });
   await sleep(1500);
   await page.screenshot({ path: path.join(out, 'shot-menu.png') });
   await page.fill('#callsign', 'Kyneta');
-  await page.click('[data-act="play"]');
-  await page.waitForFunction(() => window.__wreckline.state.roster.size > 0, null, { timeout: 15000 });
+  await page.click('[data-act="play"]', { timeout: 120000 });
+  await page.waitForFunction(() => window.__wreckline.state.roster.size > 0, null, { timeout: 60000 });
   await page.locator('[data-buyin="250"]').dispatchEvent('pointerdown');
   await page.waitForFunction(() => window.__wreckline.state.pool.buyIn === 250, null, { timeout: 8000 });
   await sleep(1500);

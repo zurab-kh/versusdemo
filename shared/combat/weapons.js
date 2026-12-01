@@ -18,6 +18,7 @@ export const WEAPONS = Object.freeze({
     interval: [1.6, 1.4, 1.2],
   },
   ram: { minSpeed: 14, damagePerSpeed: 0.55 },
-  // Crates cycle through three kinds: repair, nitro refill + surge, overcharged guns.
-  pickup: { heal: 40, respawn: 10, radius: 3.6, kinds: ['repair', 'nitro', 'overcharge'], overcharge: 7, overchargeDamage: 1.6 },
+  // Crates cycle through three kinds: repair, nitro refill + surge, and a weapon (laser, scattergun
+  // or autocannon for a few seconds, see BUFF_TIME).
+  pickup: { heal: 40, respawn: 10, radius: 3.6, kinds: ['repair', 'nitro', 'weapon'] },
 });

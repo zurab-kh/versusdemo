@@ -5,9 +5,9 @@ import { esc, formatTime, setHtml, setText } from './dom.js';
 import { t } from '../core/i18n.js';
 import { myCar, myInfo } from '../core/GameState.js';
 import { Minimap } from './Minimap.js';
-import { GUNS } from '@shared/garage/loadout.js';
+import { BUFF_TIME, GUNS } from '@shared/garage/loadout.js';
 
-const GUN_ICONS = { vulcan: '⁍', scatter: '⁘', rail: '━', cannon: '◉' };
+const GUN_ICONS = { vulcan: '⁍', scatter: '⁘', rail: 'ϟ', cannon: '◉' };
 import { KillFeed } from './KillFeed.js';
 import { UpgradePicker } from './UpgradePicker.js';
 
@@ -131,7 +131,7 @@ export class Hud {
     el.nitroWrap.classList.toggle('locked', locked);
     setText(el.nitroText, locked ? t('nitroReloading') : t('nitro'));
     // Gun gauge: barrel heat for rotary guns, charge for the railgun.
-    const gun = GUNS[info.gun] || GUNS.vulcan, gauge = gun.heat ? me.heat : gun.charge ? Math.min(1, me.charge / gun.charge) : 0;
+    const gun = GUNS[me.buff] || GUNS.vulcan, gauge = gun.heat ? me.heat : gun.charge ? Math.min(1, me.charge / gun.charge) : 0;
     el.heatWrap.style.display = gun.heat || gun.charge ? '' : 'none';
     el.heat.style.width = gauge * 100 + '%';
     el.heatWrap.classList.toggle('over', !!me.overheated);
@@ -168,8 +168,8 @@ export class Hud {
         <span class="key">${key}</span>${tier ? `<span class="tier">${'I'.repeat(tier)}</span>` : ''}<span class="ic">${icon}</span>
         ${tier && cooldown > 0 ? `<i class="cool" style="height:${Math.min(100, (cooldown / total) * 100)}%"></i>` : ''}</div>`;
     setHtml(el.slots,
-      `<div class="slot ready gun ${me.overcharge > 0 ? 'hot' : ''}"><span class="key">SPACE</span><span class="tier">${'I'.repeat(1 + (up.mg_damage || 0))}</span><span class="ic">${GUN_ICONS[info.gun] || '⁍'}</span>${me.overcharge > 0 ? `<span class="oc num">${Math.ceil(me.overcharge)}</span>` : ''}</div>`
-      + slot('E', UPGRADES.rockets.icon, 1 + (up.rockets || 0), me.cdr, WEAPONS.rocket.cooldown[up.rockets || 0])
+      `<div class="slot ready gun ${me.buff !== 'vulcan' ? 'hot ' + me.buff : ''}"><span class="key">SPACE</span><span class="tier">${'I'.repeat(1 + (up.mg_damage || 0))}</span><span class="ic">${GUN_ICONS[me.buff] || '⁍'}</span>${me.buff !== 'vulcan' ? `<span class="oc num">${Math.ceil(me.buffTime)}</span><i class="buff" style="width:${Math.min(100, (me.buffTime / (BUFF_TIME[me.buff] || 1)) * 100)}%"></i>` : ''}</div>`
+      + slot('E', UPGRADES.rockets.icon, up.rockets || 0, me.cdr, WEAPONS.rocket.cooldown[up.rockets || 0])
       + slot('Q', UPGRADES.mines.icon, up.mines || 0, me.cdm, WEAPONS.mine.cooldown[(up.mines || 1) - 1])
       + slot('AUTO', UPGRADES.tesla.icon, up.tesla || 0, 0, 1));
 

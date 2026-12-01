@@ -86,6 +86,11 @@ export function createCarModel(assets, colorHex, bodyIndex = 1) {
   flash.position.set(spec.muzzle[0] + 1.1, spec.muzzle[1], spec.muzzle[2]);
   flash.visible = false;
   body.add(flash);
+  // Laser charge: a blue-white orb that swells at the muzzle while the trigger is held.
+  const charge = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: new THREE.Color(1.4, 3, 5), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true }));
+  charge.position.copy(flash.position).x -= 0.6;
+  charge.visible = false;
+  body.add(charge);
 
   // Nitro afterburners: two crossed flame cards per exhaust, hot end at the tailpipe.
   const jets = new THREE.Group();
@@ -146,7 +151,7 @@ export function createCarModel(assets, colorHex, bodyIndex = 1) {
   root.add(plate);
 
   return {
-    root, body, wheels, shadow, flash, jets, coil, shield, glow, beam, lamps, plate, label, paints, tint, color, colorHex, spec,
+    root, body, wheels, shadow, flash, charge, chargeT: 0, jets, coil, shield, glow, beam, lamps, plate, label, paints, tint, color, colorHex, spec,
     tail: fw * 0.36, roll: 0, pitch: 0, tilt: 0, lift: 0, ti: -1, lastForward: 0, hit: 0, wrecked: false, boosting: false, trails: null,
   };
 }

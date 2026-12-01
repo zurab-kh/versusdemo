@@ -36,7 +36,7 @@ export const TIMING = Object.freeze({
 export const INPUT = Object.freeze({ FIRE: 1, NITRO: 2, HANDBRAKE: 4, ROCKET: 8, MINE: 16 });
 
 /** Bit flags packed into the per-car snapshot record. */
-export const CAR_FLAG = Object.freeze({ ALIVE: 1, PROTECTED: 2, NITRO: 4, FINISHED: 8, FIRING: 16 });
+export const CAR_FLAG = Object.freeze({ ALIVE: 1, PROTECTED: 2, NITRO: 4, FINISHED: 8, FIRING: 16, CHARGING: 32, LASER: 64 });
 
 /** Factory paints: racing blue, rosso, yellow, green, violet, orange, teal, pearl white. */
 export const CAR_COLORS = ['#2f7fe0', '#d4202f', '#f2b90c', '#35a55a', '#7a4fd0', '#ee6a1f', '#16a7a2', '#eceef2'];

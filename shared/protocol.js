@@ -25,7 +25,7 @@ export const EV = Object.freeze({
   BOOM: 'boom',       // [kind, x, z, size]
   KILL: 'kill',       // [kind, killerId, victimId, weapon]
   HIT: 'hit',         // [kind, victimId, amount, attackerId]
-  PICKUP: 'pickup',   // [kind, carId, pickupIndex, crateKind]
+  PICKUP: 'pickup',   // [kind, carId, pickupIndex, crateKind, gunIndex (weapon crates)]
   DRIFT: 'drift',     // [kind, carId, charge 0..1] — a drift boost was released
   OVERHEAT: 'heat',   // [kind, carId] — a gun boiled over
   STREAK: 'streak',   // [kind, carId, kills in a row]

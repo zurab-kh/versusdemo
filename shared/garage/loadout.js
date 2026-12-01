@@ -28,6 +28,14 @@ export const GUNS = Object.freeze({
 });
 export const GUN_IDS = Object.keys(GUNS);
 
+/**
+ * Every car races with the Vulcan. The other guns come from weapon crates on the track and
+ * replace it for a few seconds: the laser (id 'rail'), the scattergun and the autocannon.
+ */
+export const STOCK_GUN = 'vulcan';
+export const BUFF_GUNS = Object.freeze(['rail', 'scatter', 'cannon']);
+export const BUFF_TIME = Object.freeze({ rail: 10, scatter: 12, cannon: 12 });
+
 /** Starting tuning: spend TUNE_POINTS across these tracks, at most TUNE_MAX in one. */
 export const TUNING = Object.freeze(['engine', 'armor', 'firepower', 'nitro']);
 export const TUNE_POINTS = 4;
@@ -36,11 +44,14 @@ export const TUNE_EFFECT = Object.freeze({ speed: 0.025, accel: 0.05, hp: 12, da
 
 export const DEFAULT_LOADOUT = Object.freeze({ ch: 'brawler', gun: 'vulcan', tu: Object.freeze([1, 1, 1, 1]) });
 
+/** The gun a car is firing right now: its pick-up while one is active, the Vulcan otherwise. */
+export const activeGun = (car) => (car.buff && car.buff.time > 0 ? car.buff.gun : STOCK_GUN);
+
 /** Clamp anything a client sends into a legal loadout. */
 export function sanitizeLoadout(raw) {
   const source = raw && typeof raw === 'object' ? raw : {};
   const ch = CHASSIS[source.ch] ? source.ch : DEFAULT_LOADOUT.ch;
-  const gun = GUNS[source.gun] ? source.gun : DEFAULT_LOADOUT.gun;
+  const gun = STOCK_GUN; // guns are no longer chosen in the garage
   const tu = [0, 0, 0, 0];
   let left = TUNE_POINTS;
   if (Array.isArray(source.tu)) {
@@ -61,5 +72,5 @@ export function randomLoadout(rng) {
     while (tu[i] >= TUNE_MAX) i = (i + 1) % TUNING.length;
     tu[i]++;
   }
-  return { ch: CHASSIS_IDS[Math.floor(rng() * CHASSIS_IDS.length)], gun: GUN_IDS[Math.floor(rng() * GUN_IDS.length)], tu };
+  return { ch: CHASSIS_IDS[Math.floor(rng() * CHASSIS_IDS.length)], gun: STOCK_GUN, tu };
 }

@@ -1,7 +1,7 @@
 import { CAR_COLORS, LAPS } from '@shared/constants.js';
 import { EV } from '@shared/protocol.js';
 import * as THREE from 'three';
-import { GUN_IDS } from '@shared/garage/loadout.js';
+import { BUFF_TIME, GUN_IDS } from '@shared/garage/loadout.js';
 import { t } from './i18n.js';
 import { toast } from '../ui/dom.js';
 
@@ -75,7 +75,12 @@ export class EventRouter {
         case EV.PICKUP: {
           const car = state.cars.get(e[1]);
           if (car) fx.pickup(car.x, car.z);
-          if (e[1] === me) { toast(t(['repaired', 'crateNitro', 'crateOvercharge'][e[3]] || 'repaired'), ['green', 'cyan', 'gold'][e[3]] || 'green'); audio.pickup(); }
+          if (e[1] === me) {
+            const gun = GUN_IDS[e[4]];
+            if (e[3] === 2 && gun) toast(t('buff_' + gun, { n: BUFF_TIME[gun] }), 'gold');
+            else toast(t(e[3] === 1 ? 'crateNitro' : 'repaired'), e[3] === 1 ? 'cyan' : 'green');
+            audio.pickup();
+          }
           break;
         }
         case EV.LEVEL: {

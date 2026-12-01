@@ -19,14 +19,14 @@ export class Projectiles {
     if (model) {
       // Source nose points along +Z; turn it to +X like every other moving thing.
       model.rotation.y = Math.PI / 2;
-      model.scale.setScalar(2.6);
+      model.scale.setScalar(3.3);
       group.add(model);
     } else {
       group.add(new THREE.Mesh(new THREE.ConeGeometry(0.3, 1.6, 8).rotateZ(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xffe2a0 })));
     }
     const flare = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.glow, color: 0xffa040, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true }));
-    flare.material.color.setRGB(3.4, 1.7, 0.5);
-    flare.position.x = -1.4; flare.scale.setScalar(3.4);
+    flare.material.color.setRGB(5, 2.6, 0.8);
+    flare.position.x = -1.7; flare.scale.setScalar(4.2);
     group.add(flare);
     // Engine plume: two crossed flame cards, like the nitro jets but hotter and longer.
     const plume = this.assets.texture('fxPlume') ? null : this.assets.texture('vfxJet');
@@ -67,13 +67,18 @@ export class Projectiles {
     buffer.sampleRockets(now, (id, x, z, h) => {
       seen.add(id);
       let rocket = this.rockets.get(id);
-      if (!rocket) { rocket = this.makeRocket(); this.rockets.set(id, rocket); this.scene.add(rocket); }
+      if (!rocket) {
+        rocket = this.makeRocket(); this.rockets.set(id, rocket); this.scene.add(rocket);
+        rocket.userData.px = x; rocket.userData.pz = z;
+        this.effects.rocketLaunch(x, z, h);
+      }
       rocket.position.set(x, 1.3, z);
       rocket.rotation.y = -h;
       rocket.rotation.x = time * 5;
       // A slight weave sells the seeker hunting for its target.
       rocket.position.y = 1.3 + Math.sin(time * 11 + id) * 0.12;
-      this.effects.rocketTrail(x, 1.3, z, h);
+      this.effects.rocketTrail(x, 1.3, z, h, rocket.userData.px, rocket.userData.pz);
+      rocket.userData.px = x; rocket.userData.pz = z;
     });
     for (const [id, rocket] of this.rockets) if (!seen.has(id)) { this.scene.remove(rocket); this.rockets.delete(id); }
 

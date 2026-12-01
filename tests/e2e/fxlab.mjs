@@ -16,7 +16,7 @@ const out = path.join(root, 'tests/artifacts');
 const PORT = 8094;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 /** scenario → [what to stage, seconds of effect time to advance before the picture] */
-const SCENARIOS = { vulcan: 0.035, scatter: 0.03, rail: 0.05, cannon: 0.06, impact: 0.05, rocket: 0.0, boom1: 0.16, boom2: 0.55, nitro: 0.05, reticle: 0 };
+const SCENARIOS = { vulcan: 0.035, scatter: 0.03, rail: 0.05, cannon: 0.06, impact: 0.05, rocket: 0.0, boom1: 0.16, boom2: 0.55, nitro: 0.05, reticle: 0, launch: 0.05, charge: 0 };
 const wanted = process.argv.slice(2).length ? process.argv.slice(2) : Object.keys(SCENARIOS);
 
 await mkdir(out, { recursive: true });
@@ -55,13 +55,21 @@ try {
       if (name === 'rocket') {
         const rocket = r.projectiles.makeRocket(), [x, z] = at(24, -3);
         rocket.position.set(x, 1.3, z); rocket.rotation.y = -me.h; r.scene.add(rocket); g.labRocket = rocket;
-        for (let i = 0; i < 40; i++) { const [tx, tz] = at(24 - (40 - i) * 0.5, -3); fx.rocketTrail(tx, 1.3, tz, me.h); fx.realUpdate(1 / 60, r.camera); }
+        let [px, pz] = at(4, -3);
+        for (let i = 0; i < 40; i++) { const [tx, tz] = at(24 - (40 - i) * 0.5, -3); fx.rocketTrail(tx, 1.3, tz, heading, px, pz); px = tx; pz = tz; fx.realUpdate(1 / 30, r.camera); }
       }
       if (name === 'reticle') {
         document.querySelector('#hud').style.opacity = '1';
         g.hud.reticle = g.hud.realReticle || g.hud.reticle; g.hud.realReticle = g.hud.reticle;
         g.hud.reticle({ x: 560, y: 250 }, 'Kessler', 46);
         g.hud.reticle = () => {};
+      }
+      if (name === 'launch') { const [x, z] = at(9, -2.5); fx.rocketLaunch(x, z, heading); }
+      if (name === 'charge') {
+        // Freeze the local car in the laser-charging state the server would report.
+        Object.defineProperty(me, 'flags', { get: () => 1 | 16 | 32 | 64, set() {}, configurable: true });
+        const model = r.cars.get(s.myId); model.chargeT = 0.32;
+        for (let i = 0; i < 40; i++) { model.charge.getWorldPosition(r.cars.muzzle); fx.chargeSpark(r.cars.muzzle.x, r.cars.muzzle.y, r.cars.muzzle.z, 0.8); fx.realUpdate(0.01, r.camera); }
       }
       if (name.startsWith('boom')) { const [x, z] = at(24, 2); fx.explosion(x, z, 1, 24); }
       for (let t = 0; t < advance; t += 1 / 120) fx.realUpdate(1 / 120, r.camera);

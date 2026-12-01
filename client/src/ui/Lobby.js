@@ -53,7 +53,8 @@ export class Lobby {
     setText(el.driversTitle, t('drivers'));
     setText(el.title, countdown ? '' : t('startsIn'));
     const n = Math.ceil(state.timer);
-    setText(el.timer, countdown ? (n > 0 ? String(n) : t('go')) : '0:' + String(Math.max(0, n)).padStart(2, '0'));
+    const left = Math.max(0, n);
+    setText(el.timer, countdown ? (n > 0 ? String(n) : t('go')) : Math.floor(left / 60) + ':' + String(left % 60).padStart(2, '0'));
     el.timer.classList.toggle('go', countdown);
     setHtml(el.actions, countdown ? '' : `<button class="btn primary" data-act="start">${t('startNow')}</button>${this.embedded ? '' : `<button class="btn" data-act="invite">${t('invite')}</button>`}`);
     setText(el.hint, countdown ? '' : t(!this.embedded ? 'lobbyHint' : state.solo ? 'lobbyHintSolo' : 'lobbyHintHosted'));

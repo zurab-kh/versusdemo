@@ -142,8 +142,9 @@ export class Effects {
     }
 
     // Vulcan: a stream of tracers.
-    s.bullet(x1, y1, z1, x2, y2, z2, HOT, 0.15, 480, 20, 10);
-    s.bullet(x1, y1, z1, x2, y2, z2, TRACER, 0.6, 480, 16, 2.6);
+    // Slow enough to follow with the eye: a long white-hot needle inside an amber glow.
+    s.bullet(x1, y1, z1, x2, y2, z2, HOT, 0.16, 330, 24, 12);
+    s.bullet(x1, y1, z1, x2, y2, z2, TRACER, 0.75, 330, 18, 3);
     this.muzzle(x1, y1, z1, ux, uz, 1, false);
     // Brass spinning out of the breech.
     if (Math.random() < 0.6) this.sparks.spawn(x1 - uz * 0.4, y1, z1 + ux * 0.4, -uz * 5 + rnd(2), 4 + Math.random() * 3, ux * 5 + rnd(2), 0.5, 0.7, 1, 0.75, 0.3, 0.6, 26);
@@ -289,12 +290,37 @@ export class Effects {
     if (Math.random() < 0.5) this.smoke.spawn(x + rnd(2), 1.6, z + rnd(1.5), rnd(2), 5 + Math.random() * 4, rnd(2), 1.4 + Math.random(), 2.2, 0.07, 0.07, 0.09, 0.6, -1.2, 1.8, rnd(1.5));
   }
 
-  rocketTrail(x, y, z, h) {
+  /** Laser charging: motes of light drawn into the muzzle; k is how full the charge is. */
+  chargeSpark(x, y, z, k) {
+    const a = Math.random() * 6.283, e = (Math.random() - 0.5) * 2, r = 1.6 - k * 0.6;
+    const ox = Math.cos(a) * r, oy = e * 0.6, oz = Math.sin(a) * r;
+    this.sparks.spawn(x + ox, y + oy, z + oz, -ox * 7, -oy * 7, -oz * 7, 0.14, 0.7 + k * 0.6, 0.55, 0.85, 1, 0, 0);
+  }
+
+  /** Launch: a back-blast of flame and smoke out of the pod, and a hard flash. */
+  rocketLaunch(x, z, h) {
+    if (this.distance(x, z) > 140) return;
+    const bx = -Math.cos(h), bz = -Math.sin(h), y = 1.5;
+    this.flashes.line({ x: x - bx * 0.5, y, z: z - bz * 0.5, dx: bx, dz: bz, length: 5, width: 2.6, life: 0.09, fade: 0.6 });
+    this.sparks.spawn(x, y, z, 0, 0, 0, 0.08, 7, 1, 0.85, 0.6);
+    for (let i = 0; i < 6; i++) this.puffs.spawn({ x: x + bx * (1.5 + i * 0.6), y: y + rnd(0.4), z: z + bz * (1.5 + i * 0.6), size: 1.6 + Math.random(), life: 1.2 + Math.random() * 0.6, grow: 1.8, vx: bx * (6 + Math.random() * 6) + rnd(2), vy: 0.8 + Math.random(), vz: bz * (6 + Math.random() * 6) + rnd(2), r: 0.62, g: 0.6, b: 0.58, a: 0.5, spin: rnd(0.8) });
+    for (let i = 0; i < 10; i++) this.sparks.spawn(x, y, z, bx * (14 + Math.random() * 16) + rnd(8), rnd(6), bz * (14 + Math.random() * 16) + rnd(8), 0.2 + Math.random() * 0.2, 1, 1, 0.75, 0.4, 3, 8);
+  }
+
+  /**
+   * One frame of a rocket in flight. The contrail is laid evenly along the path flown since the
+   * last frame (px, pz), so it stays a continuous ribbon of smoke at any frame rate.
+   */
+  rocketTrail(x, y, z, h, px = x, pz = z) {
     const bx = -Math.cos(h), bz = -Math.sin(h);
     if (this.plumes.enabled) {
       // The engine flame is redrawn every frame from a random frame of the loop: it flickers.
-      this.plumes.line({ x: x + bx * 0.9, y, z: z + bz * 0.9, dx: bx, dz: bz, length: 6.5, width: 2.1, life: 0.04, flip: true, fade: 0 });
-      this.puffs.spawn({ x: x + bx * 4, y: y + rnd(0.25), z: z + bz * 4, size: 1.0 + Math.random() * 0.4, life: 1.7 + Math.random() * 0.8, grow: 2.8, vx: rnd(0.8), vy: 0.4 + Math.random() * 0.5, vz: rnd(0.8), r: 0.72, g: 0.71, b: 0.7, a: 0.24, spin: rnd(0.6) });
+      this.plumes.line({ x: x + bx * 0.9, y, z: z + bz * 0.9, dx: bx, dz: bz, length: 8.5, width: 2.6, life: 0.04, flip: true, fade: 0 });
+      const step = Math.hypot(x - px, z - pz), n = Math.min(14, Math.floor(step / 0.9));
+      for (let i = 0; i <= n; i++) {
+        const f = n ? i / n : 0, sx = px + (x - px) * f + bx * 3.2, sz = pz + (z - pz) * f + bz * 3.2;
+        this.puffs.spawn({ x: sx, y: y + rnd(0.15), z: sz, size: 0.9 + Math.random() * 0.4, life: 1.6 + Math.random() * 0.7, grow: 3, vx: rnd(0.6), vy: 0.35 + Math.random() * 0.4, vz: rnd(0.6), r: 0.76, g: 0.75, b: 0.73, a: 0.3, spin: rnd(0.6) });
+      }
       if (Math.random() < 0.5) this.sparks.spawn(x + bx * 1.2, y, z + bz * 1.2, bx * 16 + rnd(8), rnd(6), bz * 16 + rnd(8), 0.25, 1.4, 1, 0.7, 0.3, 2, 8);
       return;
     }

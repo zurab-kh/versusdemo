@@ -213,3 +213,25 @@ body.touch .card { width: 118px; }
 
 /* Incoming-missile warning: urgent, but a tag at the top, not a banner over the road. */
 .incoming { top: 10%; font-size: 17px; padding: 4px 14px; animation: incoming 0.5s steps(2) infinite; }
+
+/* Garage arsenal: the stock gun, and what the weapon crates hand out */
+.g-arsenal { display: grid; gap: 6px; }
+.g-arsenal > small { color: var(--muted); font-size: 11.5px; }
+.g-stock { display: flex; gap: 10px; align-items: center; padding: 8px 10px; background: #2a2413; border: 1px solid var(--amber); box-shadow: inset 0 -3px 0 var(--amber); }
+.g-stock .ic { font-size: 22px; color: var(--amber); }
+.g-stock b { display: block; font: 800 16px var(--display); }
+.g-stock small { color: var(--muted); font-size: 11.5px; }
+.g-chips { display: flex; flex-wrap: wrap; gap: 5px; }
+.g-chip { font: 700 13px var(--display); padding: 3px 8px; background: var(--plate-2); border: 1px solid var(--line); }
+.g-chip .ic { color: var(--amber); margin-right: 5px; }
+
+/* Weapon slot while a crate gun is active: its colour and a draining timer */
+.slot.gun.hot { border-color: #ff9a3d; box-shadow: inset 0 -3px 0 #ff9a3d; }
+.slot.gun.hot.rail { border-color: #7fd0ff; box-shadow: inset 0 -3px 0 #7fd0ff, 0 0 12px rgba(127, 208, 255, 0.5); }
+.slot.gun.hot.rail .ic, .slot.gun.hot.rail .oc { color: #9fdcff; }
+.slot .buff { position: absolute; left: 0; bottom: 0; height: 3px; background: currentColor; color: #ff9a3d; }
+.slot.gun.rail .buff { color: #7fd0ff; }
+
+/* Garage columns: chassis names need the room now that the arsenal is a single block */
+.garage { grid-template-columns: minmax(0, 1.5fr) minmax(0, 1.25fr) minmax(0, 1.05fr) minmax(0, 0.85fr); }
+.g-card b { font-size: 14px; overflow-wrap: normal; word-break: normal; hyphens: manual; }

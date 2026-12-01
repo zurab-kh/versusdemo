@@ -204,7 +204,7 @@ export class Game {
     const me = snap.me;
     if (me && me.id) {
       state.myId = me.id;
-      Object.assign(state.me, { xp: me.xp, need: me.need, lvl: me.lvl, choices: me.ch, pending: me.pend, up: me.up, cdr: me.cdr, cdm: me.cdm, balance: me.bal, staked: !!me.bet, overcharge: me.oc || 0, streak: me.st || 0, heat: me.ht || 0, overheated: !!me.oh, charge: me.cg || 0 });
+      Object.assign(state.me, { xp: me.xp, need: me.need, lvl: me.lvl, choices: me.ch, pending: me.pend, up: me.up, cdr: me.cdr, cdm: me.cdm, balance: me.bal, staked: !!me.bet, buff: me.bf || 'vulcan', buffTime: me.bt || 0, streak: me.st || 0, heat: me.ht || 0, overheated: !!me.oh, charge: me.cg || 0 });
       try { localStorage.setItem(BALANCE_KEY, String(me.bal)); } catch { /* ignore */ }
       // Stats follow both the race upgrades and the garage loadout the server confirmed.
       const info = state.roster.get(me.id);
@@ -326,12 +326,12 @@ export class Game {
     const { state, hud } = this;
     const fx = this.renderer.effects;
     state.lockId = 0;
-    if (racing && state.me.cdr <= 0) state.lockId = this.findLock(car, WEAPONS.rocket.lockRange, WEAPONS.rocket.lockCone);
+    if (racing && (state.me.up.rockets || 0) > 0 && state.me.cdr <= 0) state.lockId = this.findLock(car, WEAPONS.rocket.lockRange, WEAPONS.rocket.lockCone);
     if (this.touch) {
       this.touch.show(racing);
       // Handhelds have no trigger finger to spare: fire whenever someone is in the sights.
-      this.input.autoFire = racing && this.state.raceTime >= TIMING.weaponsHot && this.findLock(car, GUNS[this.stats.gun].range, GUNS[this.stats.gun].cone * 1.4) !== 0;
-      if (racing) this.touch.setAvailable(state.me.cdr <= 0, (state.me.up.mines || 0) > 0 && state.me.cdm <= 0, !(this.prediction.active && this.prediction.body.nitroLock));
+      this.input.autoFire = racing && this.state.raceTime >= TIMING.weaponsHot && this.findLock(car, GUNS[state.me.buff].range, GUNS[state.me.buff].cone * 1.4) !== 0;
+      if (racing) this.touch.setAvailable((state.me.up.rockets || 0) > 0 && state.me.cdr <= 0, (state.me.up.mines || 0) > 0 && state.me.cdm <= 0, !(this.prediction.active && this.prediction.body.nitroLock));
     }
     const lock = state.lockId ? state.roster.get(state.lockId) : null;
     hud.rocketStatus(lock ? lock.name : '', racing && this.incoming);

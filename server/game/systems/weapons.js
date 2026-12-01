@@ -1,7 +1,7 @@
 import { INPUT, CAR_RADIUS, TIMING } from '../../../shared/constants.js';
 import { EV } from '../../../shared/protocol.js';
 import { WEAPONS } from '../../../shared/combat/weapons.js';
-import { GUNS, GUN_IDS } from '../../../shared/garage/loadout.js';
+import { GUNS, GUN_IDS, activeGun } from '../../../shared/garage/loadout.js';
 import { wrapAngle, round2 } from '../../../shared/math.js';
 import { applyDamage } from './damage.js';
 
@@ -28,11 +28,12 @@ export function weaponSystem(world, dt) {
     const cd = car.cd;
     cd.mg -= dt; cd.rocket = Math.max(0, cd.rocket - dt); cd.mine = Math.max(0, cd.mine - dt); cd.tesla -= dt;
     car.firing = false;
-    car.overcharge = Math.max(0, car.overcharge - dt);
+    car.charging = false;
+    if (car.buff.time > 0) { car.buff.time -= dt; if (car.buff.time <= 0) { car.charge = 0; car.heat = 0; } }
     if (!car.alive || car.finished || world.time < TIMING.weaponsHot) { cd.mg = Math.max(cd.mg, 0); car.heat = 0; car.charge = 0; continue; }
 
     const flags = car.input.f;
-    const gun = GUNS[car.stats.gun];
+    const gun = GUNS[activeGun(car)];
     const trigger = (flags & INPUT.FIRE) !== 0 && car.overheat <= 0;
     // Barrel heat (rotary guns): sustained fire boils over and locks the gun out for a moment.
     if (car.overheat > 0) { car.overheat -= dt; if (car.overheat <= 0) car.heat = 0.25; }
@@ -40,11 +41,11 @@ export function weaponSystem(world, dt) {
     if (trigger) {
       car.firing = true;
       // Charged guns: the shot only breaks after the trigger has been held long enough.
-      if (gun.charge && cd.mg <= 0) car.charge += dt;
+      if (gun.charge && cd.mg <= 0) { car.charge += dt; car.charging = true; }
       const ready = !gun.charge || car.charge >= gun.charge;
       while (cd.mg <= 0 && ready && car.overheat <= 0) {
         fireGun(world, car);
-        cd.mg += car.stats.gunInterval;
+        cd.mg += gun.interval / car.stats.gunRateMult;
         car.charge = 0;
         if (gun.heat) {
           car.heat += gun.heat;
@@ -66,11 +67,11 @@ export function weaponSystem(world, dt) {
 
 /** One trigger pull of the car's primary gun: every pellet is its own ray. */
 function fireGun(world, car) {
-  const id = car.stats.gun, gun = GUNS[id], gunIndex = GUN_IDS.indexOf(id);
+  const id = activeGun(car), gun = GUNS[id], gunIndex = GUN_IDS.indexOf(id);
   const target = findTarget(world, car, gun.range, gun.cone);
   const aim = target ? Math.atan2(target.z - car.z, target.x - car.x) : car.h;
   const ox = car.x + Math.cos(car.h) * 2.4, oz = car.z + Math.sin(car.h) * 2.4;
-  const damage = car.stats.gunDamage * (car.overcharge > 0 ? WEAPONS.pickup.overchargeDamage : 1);
+  const damage = gun.damage * car.stats.gunDamageMult;
   // Bots get a looser grouping so human drivers are not out-aimed by perfect tracking.
   const spread = gun.spread * (car.bot ? (gun.pellets > 1 ? 1.2 : 3) : 1);
 

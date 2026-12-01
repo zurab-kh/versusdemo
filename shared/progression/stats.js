@@ -26,10 +26,14 @@ export function computeStats(owned = {}, loadout = DEFAULT_LOADOUT) {
     shieldMax: t('shield') ? 25 + 20 * t('shield') : 0,
     regen: 2.5 * t('nanobots'),
     // Offence
-    gun: GUNS[loadout.gun] ? loadout.gun : 'vulcan',
+    gun: 'vulcan',
+    // Multipliers from tuning and upgrades; they apply to whichever gun the car is holding.
+    gunDamageMult: (1 + TUNE_EFFECT.damage * firepower) * (1 + 0.25 * t('mg_damage')),
+    gunRateMult: 1 + 0.22 * t('mg_rate'),
     gunDamage: gun.damage * (1 + TUNE_EFFECT.damage * firepower) * (1 + 0.25 * t('mg_damage')),
     gunInterval: gun.interval / (1 + 0.22 * t('mg_rate')),
-    rocketTier: 1 + t('rockets'),
+    // No launcher until the first rocket upgrade; tiers 2..4 index the rocket tables.
+    rocketTier: t('rockets') ? 1 + t('rockets') : 0,
     mineTier: t('mines'),
     teslaTier: t('tesla'),
     ramMult: chassis.ram * (1 + 1.2 * t('ram')),

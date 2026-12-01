@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { glowTexture } from '../textures.js';
 
-/** Ring colour per crate kind: repair, nitro, overcharge. */
+/** Ring colour per crate kind: repair, nitro, weapon. */
 const KIND_COLORS = [0x6dff7a, 0x4fd8ff, 0xff9a3d];
 
 /** Crate pads: a floating supply crate over a glowing ring on the road. */

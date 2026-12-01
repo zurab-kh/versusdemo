@@ -1,5 +1,5 @@
 import { INPUT } from '../../../shared/constants.js';
-import { GUNS } from '../../../shared/garage/loadout.js';
+import { GUNS, activeGun } from '../../../shared/garage/loadout.js';
 import { clamp, wrapAngle } from '../../../shared/math.js';
 import { findTarget } from '../systems/weapons.js';
 import { applyChoice } from '../systems/progression.js';
@@ -45,7 +45,7 @@ export function botSystem(world, dt) {
     if (!car.finished) {
       // Burn nitro down the straights; anyone chasing uses it more freely.
       if (bend < (chase > 0.03 ? 0.3 : 0.16) && Math.abs(diff) < 0.12 && car.nitro > (ai.burning ? 0.05 : 0.7)) { flags |= INPUT.NITRO; ai.burning = true; } else ai.burning = false;
-      const gun = GUNS[car.stats.gun];
+      const gun = GUNS[activeGun(car)];
       // Rotary guns are fired in bursts so they do not sit overheated.
       if (car.heat > 0.85) ai.cooling = true; else if (car.heat < 0.3) ai.cooling = false;
       if (!ai.cooling && findTarget(world, car, gun.range * 0.9, gun.cone * 1.2)) flags |= INPUT.FIRE;

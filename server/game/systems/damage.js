@@ -39,6 +39,7 @@ function destroy(world, car, weapon) {
   const bounty = car.streak >= 2 ? car.streak * XP.bounty : 0;
   car.streak = 0;
   car.overcharge = 0;
+  car.buff.time = 0; // a pick-up gun is lost with the car
   car.respawn = TIMING.respawn;
   car.vx = car.vz = 0;
   car.firing = false;

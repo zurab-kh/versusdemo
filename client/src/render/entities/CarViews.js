@@ -1,6 +1,7 @@
 import { CAR_COLORS, CAR_FLAG, RAMP } from '@shared/constants.js';
 import { lerp } from '@shared/math.js';
 import { CHASSIS } from '@shared/garage/loadout.js';
+import * as THREE from 'three';
 import { createCarModel } from './CarModel.js';
 import { Trail } from '../fx/Trail.js';
 
@@ -9,6 +10,7 @@ export class CarViews {
   constructor(scene, effects, assets, track) {
     this.track = track;
     this.near = {};
+    this.muzzle = new THREE.Vector3();
     this.scene = scene;
     this.effects = effects;
     this.assets = assets;
@@ -95,7 +97,17 @@ export class CarViews {
       if (model.shield.visible) model.shield.material.opacity = 0.05 + 0.09 * (car.shield / (info.shieldMax || 1)) + Math.sin(time * 6) * 0.015 + model.hit * 0.18;
 
       const firing = (car.flags & CAR_FLAG.FIRING) !== 0;
-      model.flash.visible = firing && Math.random() > 0.3;
+      // The laser charges a glowing orb instead of spitting fire; other guns flash as before.
+      const laser = (car.flags & CAR_FLAG.LASER) !== 0, charging = (car.flags & CAR_FLAG.CHARGING) !== 0;
+      model.chargeT = charging ? model.chargeT + dt : Math.max(0, model.chargeT - dt * 6);
+      model.charge.visible = laser && model.chargeT > 0;
+      if (model.charge.visible) {
+        const k = Math.min(1, model.chargeT / 0.4);
+        model.charge.scale.setScalar(0.4 + k * 2.2 + Math.random() * 0.25 * k);
+        model.charge.material.opacity = 0.5 + k * 0.5;
+        if (charging && Math.random() < 0.6) { model.charge.getWorldPosition(this.muzzle); this.effects.chargeSpark(this.muzzle.x, this.muzzle.y, this.muzzle.z, k); }
+      }
+      model.flash.visible = firing && !laser && Math.random() > 0.3;
       if (model.flash.visible) {
         model.flash.scale.setScalar(1.0 + Math.random() * 0.8);
         model.flash.material.rotation = Math.random() * 6.283;

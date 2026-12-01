@@ -1,12 +1,12 @@
 import { PHASE } from '@shared/constants.js';
 import { C } from '@shared/protocol.js';
-import { CHASSIS, CHASSIS_IDS, DEFAULT_LOADOUT, GUNS, GUN_IDS, TUNE_MAX, TUNE_POINTS, TUNING, sanitizeLoadout } from '@shared/garage/loadout.js';
+import { BUFF_GUNS, BUFF_TIME, CHASSIS, CHASSIS_IDS, DEFAULT_LOADOUT, GUNS, TUNE_MAX, TUNE_POINTS, TUNING, sanitizeLoadout } from '@shared/garage/loadout.js';
 import { computeStats } from '@shared/progression/stats.js';
 import { setHtml } from './dom.js';
 import { t } from '../core/i18n.js';
 
 const KEY = 'wreckline.loadout';
-const GUN_ICONS = { vulcan: '⁍', scatter: '⁘', rail: '━', cannon: '◉' };
+const GUN_ICONS = { vulcan: '⁍', scatter: '⁘', rail: 'ϟ', cannon: '◉' };
 const TUNE_ICONS = { engine: '»', armor: '▣', firepower: '✦', nitro: '▲' };
 
 /** Reads the driver's saved garage setup (falls back to the stock car). */
@@ -86,10 +86,11 @@ export class Garage {
       </div>
       <div class="g-col">
         <div class="eyebrow">${t('garageGun')}</div>
-        <div class="g-row">${GUN_IDS.map((id) => `
-          <button class="g-card gun ${id === loadout.gun ? 'on' : ''}" data-g="gun:${id}">
-            <span class="ic">${GUN_ICONS[id]}</span><b>${t('gun_' + id)}</b><small>${t('gun_' + id + '_d')}</small>
-          </button>`).join('')}</div>
+        <div class="g-arsenal">
+          <div class="g-stock"><span class="ic">${GUN_ICONS.vulcan}</span><div><b>${t('gun_vulcan')}</b><small>${t('arsenalStock')}</small></div></div>
+          <small>${t('arsenalPickups')}</small>
+          <div class="g-chips">${BUFF_GUNS.map((id) => `<span class="g-chip"><span class="ic">${GUN_ICONS[id]}</span>${t('gun_' + id)} · ${BUFF_TIME[id]} ${t('sec')}</span>`).join('')}</div>
+        </div>
       </div>
       <div class="g-col tune">
         <div class="eyebrow">${t('garageTune')} · <span class="pts">${t('garagePoints', { n: left })}</span></div>

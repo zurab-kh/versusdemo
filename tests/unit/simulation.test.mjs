@@ -81,10 +81,11 @@ test('garage loadouts are sanitised and change the car', async () => {
   const cheat = sanitizeLoadout({ ch: 'tank', gun: 'nuke', tu: [9, 9, 9, 9] });
   assert.equal(cheat.ch, 'brawler'); assert.equal(cheat.gun, 'vulcan');
   assert.ok(cheat.tu.reduce((a, b) => a + b, 0) <= TUNE_POINTS, 'tuning budget enforced');
-  const fast = computeStats({}, { ch: 'interceptor', gun: 'rail', tu: [3, 0, 1, 0] });
+  const fast = computeStats({}, { ch: 'interceptor', gun: 'vulcan', tu: [3, 0, 1, 0] });
   const heavy = computeStats({}, { ch: 'juggernaut', gun: 'scatter', tu: [0, 3, 0, 1] });
   assert.ok(fast.maxSpeed > heavy.maxSpeed && heavy.maxHp > fast.maxHp);
-  assert.equal(fast.gun, 'rail');
+  assert.equal(sanitizeLoadout({ ch: 'brawler', gun: 'rail', tu: [1, 1, 1, 1] }).gun, 'vulcan', 'the garage cannot hand out pick-up guns');
+  assert.equal(computeStats({}).rocketTier, 0, 'no rockets until the upgrade');
 
   // The server applies a loadout sent from the lobby and ignores it once the race is on.
   const room = new Room('garage', 99);
@@ -92,7 +93,7 @@ test('garage loadouts are sanitised and change the car', async () => {
   room.join(player);
   room.handle(player, { t: 'load', ch: 'juggernaut', gun: 'cannon', tu: [0, 3, 1, 0] });
   const car = room.world.cars.get(player.carId);
-  assert.equal(car.loadout.ch, 'juggernaut'); assert.equal(car.stats.gun, 'cannon'); assert.equal(car.hp, car.stats.maxHp);
+  assert.equal(car.loadout.ch, 'juggernaut'); assert.equal(car.stats.gun, 'vulcan'); assert.equal(car.hp, car.stats.maxHp);
   room.enterCountdown(); room.enterRace();
   room.handle(player, { t: 'load', ch: 'interceptor', gun: 'rail', tu: [3, 0, 1, 0] });
   assert.equal(car.loadout.ch, 'juggernaut', 'garage is closed during the race');
@@ -109,6 +110,8 @@ test('every gun deals damage and a held drift pays out a boost', async () => {
     room.enterCountdown(); room.enterRace();
     const [shooter, target] = [...room.world.cars.values()];
     shooter.bot = true; target.protect = 0;
+    // Pick-up guns are temporary: hand this one over as a weapon crate would.
+    if (gun !== 'vulcan') shooter.buff = { gun, time: 99 };
     const weapons = (await import('../../server/game/systems/weapons.js')).weaponSystem;
     // Weapons are cold at the start of a race: nothing fires before TIMING.weaponsHot.
     for (let i = 0; i < 60; i++) {
@@ -159,4 +162,25 @@ test('a car that hits a ramp at speed flies and lands again', () => {
   assert.ok(landedAt > 0 && body.y === 0, 'back on the ground');
   const near = track.nearest(body.x, body.z, -1, {});
   assert.ok(Math.abs(near.lateral) <= track.hw[near.index], 'still inside the barriers');
+});
+
+test('a weapon crate lends a gun for a while, then the Vulcan is back', async () => {
+  const { activeGun, BUFF_TIME } = await import('../../shared/garage/loadout.js');
+  const { pickupSystem, crateKind } = await import('../../server/game/systems/pickups.js');
+  const { weaponSystem } = await import('../../server/game/systems/weapons.js');
+  const room = new Room('crate', 3, { botFill: 0 });
+  const player = { id: 1, name: 'Looter', balance: 1000, carId: 0, send: () => {}, sendRaw: () => {} };
+  room.join(player);
+  room.enterCountdown(); room.enterRace();
+  const car = room.world.cars.get(player.carId);
+  assert.equal(activeGun(car), 'vulcan', 'every car starts with the Vulcan');
+  assert.equal(car.stats.rocketTier, 0, 'and without rockets');
+  const index = room.world.pickups.findIndex((pad, i) => crateKind(pad, i) === 2);
+  const pad = room.world.pickups[index];
+  Object.assign(car, { x: pad.x, z: pad.z });
+  pickupSystem(room.world, DT);
+  const gun = activeGun(car);
+  assert.notEqual(gun, 'vulcan', 'the crate hands over a pick-up gun');
+  for (let t = 0; t < BUFF_TIME[gun] + 0.2; t += DT) { room.world.time += DT; weaponSystem(room.world, DT); }
+  assert.equal(activeGun(car), 'vulcan', 'and takes it back when the time is up');
 });
