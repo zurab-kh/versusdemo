@@ -188,3 +188,28 @@ body.touch .gear { margin-left: 0; left: auto; right: 18px; top: auto; bottom: a
 .bar.heat.over { outline: 1px solid var(--danger); }
 .bar.heat.over > i { background: var(--danger); animation: reticle-pulse 0.2s steps(2) infinite alternate; }
 .tbtn.nitro.off { opacity: 0.3; filter: grayscale(1); }
+
+/* Upgrade picker: a compact strip docked above the XP bar, out of the driver's line of sight. */
+.picker { top: auto; bottom: 74px; gap: 6px; animation: picker-in 0.25s ease-out; }
+.picker-title { font: 700 15px var(--display); margin-bottom: 6px; color: var(--amber); text-shadow: 0 1px 6px #000; }
+.card { width: 148px; padding: 7px 9px 8px; background: rgba(21, 23, 27, 0.88); animation: none; }
+.card .top { gap: 6px; }
+.card .ic { font-size: 17px; }
+.card .nm { font-size: 15px; margin: 3px 0 1px; }
+.card .ds { font-size: 11px; min-height: 0; line-height: 1.25; }
+.card .pips { margin-top: 5px; }
+.card:hover { transform: translateY(-3px); }
+@keyframes picker-in { from { opacity: 0; transform: translate(-50%, 10px); } to { opacity: 1; transform: translate(-50%, 0); } }
+body.touch .picker { bottom: auto; top: 58px; }
+body.touch .card .ds { display: none; }
+body.touch .card { width: 118px; }
+
+/* Messages: smaller, one at a time, higher up and away from the action. */
+#toasts { top: 13%; }
+.toast { font-size: 18px; padding: 5px 14px 5px 11px; }
+.center-msg .big { font-size: 120px; }
+.center-msg .sub { font-size: 20px; }
+.speedfx { opacity: 0; }
+
+/* Incoming-missile warning: urgent, but a tag at the top, not a banner over the road. */
+.incoming { top: 10%; font-size: 17px; padding: 4px 14px; animation: incoming 0.5s steps(2) infinite; }

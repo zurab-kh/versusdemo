@@ -7,6 +7,8 @@ import { grantXp } from './progression.js';
 export function applyDamage(world, target, amount, attacker, weapon) {
   if (!target.alive || target.protect > 0 || target.finished || amount <= 0) return 0;
   let dealt = amount * target.stats.damageTaken;
+  // Bot-on-bot fire is softened so the pack does not turn every lap into a chain of explosions.
+  if (attacker && attacker.bot && target.bot) dealt *= 0.55;
 
   target.shieldDelay = 4;
   if (target.shield > 0) {

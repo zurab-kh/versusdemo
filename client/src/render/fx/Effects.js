@@ -79,6 +79,14 @@ export class Effects {
   shot(x1, z1, x2, z2, color, hit, mine, gun = 'vulcan', y1 = 1.25) {
     const y2 = 1.1, dx = x2 - x1, dz = z2 - z1, len = Math.hypot(dx, dz) || 1, ux = dx / len, uz = dz / len;
     const s = this.streaks;
+    // Level of detail: rivals fighting far down the road are a thin line of tracer, not a show.
+    const far = mine ? 0 : this.distance(x1, z1);
+    if (far > 170) return;
+    if (far > 80) {
+      s.bullet(x1, y1, z1, x2, y2, z2, gun === 'rail' ? RAIL : TRACER, gun === 'rail' ? 0.5 : 0.3, 480, 12, 1.6);
+      if (hit && Math.random() < 0.5) this.sparks.spawn(x2, y2, z2, 0, 0, 0, 0.07, 3, 1, 0.8, 0.5);
+      return;
+    }
     const now = performance.now();
 
     if (gun === 'rail') {
@@ -193,6 +201,12 @@ export class Effects {
   /** size 1 = rocket or mine, 2 = a car going up. */
   explosion(x, z, size, cameraDistance) {
     const big = size > 1.5;
+    if (cameraDistance > 140) {
+      // Distant: one fireball and the scorch it leaves, no sparks, rings, lights or smoke column.
+      this.booms.spawn({ x, y: 3.2 * size, z, size: 14 * size, life: 1, grow: 0.2, vy: 2 });
+      this.debris.scorch(x, z, (big ? 15 : 10) * 0.9);
+      return;
+    }
     // The instant of detonation: a blinding core that is gone in a couple of frames.
     this.sparks.spawn(x, 1.6, z, 0, 0, 0, 0.09, 30 * size, 1, 0.9, 0.7);
     this.sparks.spawn(x, 1.6, z, 0, 0, 0, 0.16, 16 * size, 1, 0.7, 0.35);
@@ -231,9 +245,10 @@ export class Effects {
 
   /** Nitro kicking in: a blue pressure ring and a spray of cold sparks. */
   nitroKick(x, z) {
-    this.ring(x, z, 9, 0x4fd8ff, 0.35, 0.4);
-    this.sparks.burst(x, 0.7, z, 22, 24, 0.4, 1.8, 0.4, 0.8, 1, 0.3);
-    this.light(x, 1.5, z, 0x4fd8ff, 90, 0.25);
+    // Only worth a flourish close to the camera; a whole grid lighting up nitro at once is noise.
+    if (this.distance(x, z) > 45) return;
+    this.ring(x, z, 6, 0x4fd8ff, 0.3, 0.4);
+    this.sparks.burst(x, 0.7, z, 10, 18, 0.35, 1.6, 0.4, 0.8, 1, 0.3);
   }
 
   pickup(x, z) {
@@ -289,7 +304,11 @@ export class Effects {
     if (Math.random() < 0.5) this.sparks.spawn(x + bx * 1.2, y, z + bz * 1.2, bx * 16 + rnd(8), rnd(6), bz * 16 + rnd(8), 0.25, 1.6, 1, 0.7, 0.3, 2, 8);
   }
 
+  /** Ground distance from the camera; effects use it to decide how much detail to draw. */
+  distance(x, z) { return this.eye ? Math.hypot(x - this.eye.x, z - this.eye.z) : 0; }
+
   update(dt, camera) {
+    this.eye = camera.position;
     this.sparks.update(dt); this.flames.update(dt); this.smoke.update(dt);
     for (const book of this.books) book.update(dt, camera);
     this.streaks.update(dt, camera);

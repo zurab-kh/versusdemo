@@ -25,4 +25,6 @@ export const config = {
   maxMessageBytes: 2048,
   /** Seconds a lobby waits before the race starts by itself (LOBBY_SECONDS; the default suits real play). */
   lobbySeconds: Number(process.env.LOBBY_SECONDS) || undefined,
+  /** Simulation speed (SIM_SPEED). 1 in play; tests that photograph software-rendered frames slow it down. */
+  simSpeed: Math.max(0.02, Math.min(1, Number(process.env.SIM_SPEED) || 1)),
 };

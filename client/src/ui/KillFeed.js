@@ -12,7 +12,7 @@ export class KillFeed {
     el.className = 'feed-item';
     el.innerHTML = `${name(killer)}<i>${esc(t('w_' + weapon))} ▸</i>${name(victim)}`;
     this.root.prepend(el);
-    while (this.root.children.length > 5) this.root.lastChild.remove();
+    while (this.root.children.length > 3) this.root.lastChild.remove();
     setTimeout(() => el.remove(), 5000);
   }
 

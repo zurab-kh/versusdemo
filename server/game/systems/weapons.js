@@ -1,4 +1,4 @@
-import { INPUT, CAR_RADIUS } from '../../../shared/constants.js';
+import { INPUT, CAR_RADIUS, TIMING } from '../../../shared/constants.js';
 import { EV } from '../../../shared/protocol.js';
 import { WEAPONS } from '../../../shared/combat/weapons.js';
 import { GUNS, GUN_IDS } from '../../../shared/garage/loadout.js';
@@ -29,7 +29,7 @@ export function weaponSystem(world, dt) {
     cd.mg -= dt; cd.rocket = Math.max(0, cd.rocket - dt); cd.mine = Math.max(0, cd.mine - dt); cd.tesla -= dt;
     car.firing = false;
     car.overcharge = Math.max(0, car.overcharge - dt);
-    if (!car.alive || car.finished) { cd.mg = Math.max(cd.mg, 0); continue; }
+    if (!car.alive || car.finished || world.time < TIMING.weaponsHot) { cd.mg = Math.max(cd.mg, 0); car.heat = 0; car.charge = 0; continue; }
 
     const flags = car.input.f;
     const gun = GUNS[car.stats.gun];

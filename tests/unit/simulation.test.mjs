@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { DT, LAPS, PHASE } from '../../shared/constants.js';
+import { DT, LAPS, PHASE, TIMING } from '../../shared/constants.js';
 import { getTrack } from '../../shared/track/track.js';
 import { createCarBody, stepCar } from '../../shared/physics/car.js';
 import { computeStats } from '../../shared/progression/stats.js';
@@ -109,6 +109,14 @@ test('every gun deals damage and a held drift pays out a boost', async () => {
     room.enterCountdown(); room.enterRace();
     const [shooter, target] = [...room.world.cars.values()];
     shooter.bot = true; target.protect = 0;
+    const weapons = (await import('../../server/game/systems/weapons.js')).weaponSystem;
+    // Weapons are cold at the start of a race: nothing fires before TIMING.weaponsHot.
+    for (let i = 0; i < 60; i++) {
+      Object.assign(target, { x: shooter.x + Math.cos(shooter.h) * 20, z: shooter.z + Math.sin(shooter.h) * 20, protect: 0 });
+      shooter.input = { th: 0, st: 0, f: 1 }; room.world.time += DT; weapons(room.world, DT);
+    }
+    assert.equal(shooter.damage, 0, `${gun} fired during the quiet start`);
+    room.world.time = TIMING.weaponsHot;
     // Park the target 20 m dead ahead and hold the trigger for three seconds.
     for (let i = 0; i < 180; i++) {
       Object.assign(target, { x: shooter.x + Math.cos(shooter.h) * 20, z: shooter.z + Math.sin(shooter.h) * 20, vx: 0, vz: 0, protect: 0 });

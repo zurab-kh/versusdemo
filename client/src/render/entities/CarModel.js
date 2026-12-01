@@ -140,7 +140,7 @@ export function createCarModel(assets, colorHex, bodyIndex = 1) {
 
   const label = createLabel();
   const plate = new THREE.Sprite(new THREE.SpriteMaterial({ map: label.texture, transparent: true, depthWrite: false, depthTest: false }));
-  plate.scale.set(5.6, 1.4, 1);
+  plate.scale.set(4.2, 1.05, 1);
   plate.position.y = spec.roof + 2.2;
   plate.renderOrder = 10;
   root.add(plate);

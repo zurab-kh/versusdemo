@@ -28,6 +28,8 @@ export const TIMING = Object.freeze({
   results: 14,
   respawn: 2.5,
   spawnProtect: 2.5,
+  /** Seconds after the start before any weapon (or ram damage) works: the pack gets clear first. */
+  weaponsHot: 6,
 });
 
 /** Bit flags packed into the client input message. */

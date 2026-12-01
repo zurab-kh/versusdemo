@@ -19,7 +19,8 @@ export function toast(text, tone = 'cyan') {
   el.className = 'toast ' + tone;
   el.textContent = text;
   host.appendChild(el);
-  while (host.children.length > 3) host.firstChild.remove();
+  // One message at a time: a new one replaces whatever is still showing.
+  while (host.children.length > 1) host.firstChild.remove();
   setTimeout(() => el.remove(), 2300);
 }
 

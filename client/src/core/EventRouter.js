@@ -81,13 +81,13 @@ export class EventRouter {
         case EV.LEVEL: {
           const car = state.cars.get(e[1]);
           if (car) fx.levelUp(car.x, car.z);
-          if (e[1] === me) { toast(t('levelUp', { n: e[2] }), 'gold'); audio.levelUp(); }
+          if (e[1] === me) audio.levelUp(); // the upgrade cards themselves announce the level
           break;
         }
         case EV.DRIFT: {
           const car = state.cars.get(e[1]);
           if (car) fx.nitroKick(car.x, car.z);
-          if (e[1] === me) { toast(t('driftBoost'), 'cyan'); audio.play('nitro', 0.5, 1.25); }
+          if (e[1] === me) audio.play('nitro', 0.5, 1.25);
           break;
         }
         case EV.OVERHEAT:
@@ -96,7 +96,6 @@ export class EventRouter {
         case EV.STREAK: {
           const info = state.roster.get(e[1]);
           if (e[1] === me) toast(t('streak', { n: e[2] }), 'gold');
-          else if (info && e[2] >= 3) toast(t('bounty', { name: info.name }), 'pink');
           break;
         }
         case EV.UPGRADE:

@@ -1,4 +1,4 @@
-import { CAR_RADIUS } from '../../../shared/constants.js';
+import { CAR_RADIUS, TIMING } from '../../../shared/constants.js';
 import { EV } from '../../../shared/protocol.js';
 import { WEAPONS } from '../../../shared/combat/weapons.js';
 import { applyDamage } from './damage.js';
@@ -35,7 +35,7 @@ export function collisionSystem(world, dt) {
       a.vx -= nx * impulse; a.vz -= nz * impulse;
       b.vx += nx * impulse; b.vz += nz * impulse;
 
-      if (closing > WEAPONS.ram.minSpeed && a.cd.ram <= 0 && b.cd.ram <= 0 && a.alive && b.alive) {
+      if (world.time >= TIMING.weaponsHot && closing > WEAPONS.ram.minSpeed && a.cd.ram <= 0 && b.cd.ram <= 0 && a.alive && b.alive) {
         a.cd.ram = b.cd.ram = 0.5;
         const base = (closing - WEAPONS.ram.minSpeed) * WEAPONS.ram.damagePerSpeed;
         const aShare = Math.max(0, aApproach) / closing, bShare = Math.max(0, bApproach) / closing;

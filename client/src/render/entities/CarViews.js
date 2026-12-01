@@ -109,12 +109,15 @@ export class CarViews {
       model.boosting = boosting;
 
       const isMe = car.id === state.myId;
-      model.plate.visible = !isMe;
+      // Name plates only for rivals within reading distance.
+      const near = Math.hypot(car.x - (state.cars.get(state.myId)?.x ?? car.x), car.z - (state.cars.get(state.myId)?.z ?? car.z));
+      model.plate.visible = !isMe && near < 110;
       if (!isMe) model.label.draw(info.name, info.lvl, car.hp / info.maxHp, info.shieldMax ? car.shield / info.shieldMax : 0, model.colorHex);
 
       // Tail-light streaks grow with speed and turn into cold blue ribbons on nitro.
       const speed = Math.abs(forward);
-      const strength = boosting ? 0.9 : Math.max(0, Math.min(0.22, (speed - 30) / 90));
+      // Light ribbons only while boosting: six cars dragging tail-light streaks all lap is noise.
+      const strength = boosting ? 0.45 : 0;
       const [r, g, b] = boosting ? [0.3, 0.75, 1] : [1, 0.1, 0.16];
       model.trails[0].update(bx - fz * 0.8, bz + fx * 0.8, 0.8, r, g, b, strength);
       model.trails[1].update(bx + fz * 0.8, bz - fx * 0.8, 0.8, r, g, b, strength);

@@ -1,4 +1,4 @@
-import { CAR_FLAG, DT, PHASE, INPUT } from '@shared/constants.js';
+import { CAR_FLAG, DT, PHASE, INPUT, TIMING } from '@shared/constants.js';
 import { C, S } from '@shared/protocol.js';
 import { getTrack } from '@shared/track/track.js';
 import { computeStats } from '@shared/progression/stats.js';
@@ -248,8 +248,15 @@ export class Game {
       if (n !== this.lastCountdown) { this.lastCountdown = n; if (n > 0) this.audio.beep(false); }
       hud.center(n > 0 ? String(n) : '');
     } else if (state.phase === PHASE.RACE && performance.now() < this.goUntil) hud.center(t('go'));
+    else if (state.phase === PHASE.RACE && state.raceTime < TIMING.weaponsHot) {
+      hud.center('', t('weaponsIn', { n: Math.ceil(TIMING.weaponsHot - state.raceTime) }));
+      this.weaponsAnnounced = false;
+    }
     else if (state.phase === PHASE.RACE && car && !(car.flags & CAR_FLAG.ALIVE)) hud.center('', t('wrecked') + ' · ' + t('respawning'));
-    else hud.center('');
+    else {
+      hud.center('');
+      if (state.phase === PHASE.RACE && !this.weaponsAnnounced) { this.weaponsAnnounced = true; toast(t('weaponsHot'), 'pink'); }
+    }
   }
 
   // ── Main loop ─────────────────────────────────────────────────────────────
@@ -323,7 +330,7 @@ export class Game {
     if (this.touch) {
       this.touch.show(racing);
       // Handhelds have no trigger finger to spare: fire whenever someone is in the sights.
-      this.input.autoFire = racing && this.findLock(car, GUNS[this.stats.gun].range, GUNS[this.stats.gun].cone * 1.4) !== 0;
+      this.input.autoFire = racing && this.state.raceTime >= TIMING.weaponsHot && this.findLock(car, GUNS[this.stats.gun].range, GUNS[this.stats.gun].cone * 1.4) !== 0;
       if (racing) this.touch.setAvailable(state.me.cdr <= 0, (state.me.up.mines || 0) > 0 && state.me.cdm <= 0, !(this.prediction.active && this.prediction.body.nitroLock));
     }
     const lock = state.lockId ? state.roster.get(state.lockId) : null;
@@ -342,7 +349,7 @@ export class Game {
       this.audio.play('lockon', 0.6);
     }
     const surge = racing && this.prediction.active && (this.prediction.body.boosting || this.prediction.body.pad > 0);
-    hud.screenFx(surge ? 1 : 0, fx.flash);
+    hud.screenFx(surge ? 0.5 : 0, fx.flash);
     // Radial speed blur: a hint at full speed, strong while boosting.
     const speedRatio = car ? Math.hypot(car.vx, car.vz) / this.stats.maxSpeed : 0;
     this.renderer.setSpeedBlur(racing ? (surge ? 1 : Math.max(0, speedRatio - 0.7) * 1.1) : 0);
@@ -368,7 +375,6 @@ export class Game {
     const id = this.track.zoneAt(this.prediction.body.ti).id;
     if (id === this.zoneId || !this.prediction.active) return;
     this.zoneId = id;
-    toast(t('zone_' + id), 'cyan');
   }
 
   updateCamera(car, dt) {

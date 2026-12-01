@@ -46,6 +46,7 @@ export default {
   settings: 'Настройки', close: 'Закрыть', volMusic: 'Музыка', volSfx: 'Эффекты', sound: 'Звук', soundOn: 'Включён', soundOff: 'Выключен',
   graphics: 'Графика', q_low: 'Низкая', q_medium: 'Средняя', q_high: 'Высокая', q_ultra: 'Ультра', language: 'Язык', ctlSettings: 'Настройки и громкость',
   nitroReloading: 'Нитро перезаряжается', overheat: 'Перегрев ствола!',
+  weaponsIn: 'Оружие через {n}', weaponsHot: 'Оружие к бою!',
   upg: {
     mg_damage: ['Экспансивные пули', '+25% урона основного орудия'],
     mg_rate: ['Двойная подача', '+22% скорострельности'],

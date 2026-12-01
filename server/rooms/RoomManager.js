@@ -43,7 +43,7 @@ export class RoomManager {
 
   pump() {
     const now = performance.now();
-    this.acc += Math.min(0.25, (now - this.last) / 1000);
+    this.acc += Math.min(0.25, (now - this.last) / 1000) * config.simSpeed;
     this.last = now;
     while (this.acc >= DT) {
       this.acc -= DT;

@@ -49,7 +49,8 @@ export function botSystem(world, dt) {
       // Rotary guns are fired in bursts so they do not sit overheated.
       if (car.heat > 0.85) ai.cooling = true; else if (car.heat < 0.3) ai.cooling = false;
       if (!ai.cooling && findTarget(world, car, gun.range * 0.9, gun.cone * 1.2)) flags |= INPUT.FIRE;
-      if (car.stats.rocketTier && findTarget(world, car, 90, 0.3)) flags |= INPUT.ROCKET;
+      ai.rocketWait = (ai.rocketWait ?? 2 + world.rng() * 4) - dt;
+      if (car.stats.rocketTier && ai.rocketWait <= 0 && findTarget(world, car, 75, 0.25)) { flags |= INPUT.ROCKET; ai.rocketWait = 3 + world.rng() * 5; }
       if (car.stats.mineTier && chasedBy(world, car)) flags |= INPUT.MINE;
 
       if (car.choices) {
