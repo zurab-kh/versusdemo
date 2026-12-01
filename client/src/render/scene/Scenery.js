@@ -46,6 +46,25 @@ export function buildScenery(scene, track, assets, world) {
   };
   const place = (list, index, ...rest) => list.push({ index, matrix: beside(track, index, ...rest) });
 
+  // The generated harbour models carry neon trim from the old look; the dusk city has none.
+  for (const name of ['containers', 'crane']) {
+    assets.models.get(name)?.traverse((node) => {
+      if (!node.isMesh || !node.material.emissive) return;
+      node.material.emissive.setRGB(0, 0, 0);
+      node.material.emissiveMap = null;
+      // The neon is painted into the colour texture itself: fold saturated pinks and violets
+      // back to weathered steel, leave rust, blue and green paint alone.
+      node.material.onBeforeCompile = (shader) => {
+        shader.fragmentShader = shader.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
+          float grey = dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11));
+          float neon = smoothstep(0.01, 0.08, min(diffuseColor.r, diffuseColor.b) - diffuseColor.g);
+          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(grey) * vec3(1.0, 0.93, 0.86) * 0.85, neon);
+          diffuseColor.rgb = mix(vec3(grey), diffuseColor.rgb, 0.75);`);
+      };
+      node.material.needsUpdate = true;
+    });
+  }
+
   // ── Harbor: container canyons and cranes ──────────────────────────────────
   const containers = [], cranes = [];
   for (const z of zone('harbor')) {
@@ -115,9 +134,9 @@ export function buildScenery(scene, track, assets, world) {
 
   // ── Billboards facing oncoming traffic ────────────────────────────────────
   const frame = new THREE.MeshStandardMaterial({ color: 0x14162a, roughness: 0.5, metalness: 0.7 });
-  const boards = [assets.texture('billboardKyneta'), assets.texture('billboardWreckline')];
+  const boards = [assets.texture('billboardKyneta'), assets.texture('billboardWreckline'), assets.texture('billboardNordgrip')];
   [0.06, 0.12, 0.165, 0.33, 0.47, 0.56, 0.69, 0.8, 0.88, 0.98].forEach((fraction, n) => {
-    const map = boards[n % 2];
+    const map = boards[n % boards.length];
     if (!map) return;
     const index = Math.floor(fraction * track.n), side = n % 2 ? 1 : -1;
     const i = track.wrap(index), heading = Math.atan2(track.tz[i], track.tx[i]);

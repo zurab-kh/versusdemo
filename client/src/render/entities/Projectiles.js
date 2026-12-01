@@ -13,34 +13,38 @@ export class Projectiles {
     this.seen = new Set();
   }
 
+  /**
+   * A small air-to-ground missile, 1.8 m long, nose along +X: painted body with a red band,
+   * nose cone, four tail fins and a dark nozzle with a white-hot core. Parts are shared.
+   */
   makeRocket() {
+    if (!this.missile) {
+      const along = (g) => g.rotateZ(-Math.PI / 2); // cylinders and cones point along +X
+      const metal = new THREE.MeshStandardMaterial({ color: 0xd6d8dc, roughness: 0.32, metalness: 0.55, envMapIntensity: 1.1 });
+      const dark = new THREE.MeshStandardMaterial({ color: 0x26282c, roughness: 0.45, metalness: 0.8 });
+      const band = new THREE.MeshStandardMaterial({ color: 0xc7202b, roughness: 0.4, metalness: 0.2 });
+      const fin = new THREE.BoxGeometry(0.34, 0.24, 0.022).translate(-0.6, 0.2, 0);
+      this.missile = [
+        [along(new THREE.CylinderGeometry(0.085, 0.085, 1.15, 14)), metal],
+        [along(new THREE.ConeGeometry(0.085, 0.36, 14)).translate(0.755, 0, 0), metal],
+        [along(new THREE.CylinderGeometry(0.088, 0.088, 0.09, 14)).translate(0.36, 0, 0), band],
+        [along(new THREE.CylinderGeometry(0.075, 0.06, 0.14, 12)).translate(-0.645, 0, 0), dark],
+        ...[0, 1, 2, 3].map((k) => [fin.clone().rotateX((k * Math.PI) / 2 + Math.PI / 4), dark]),
+      ];
+    }
     const group = new THREE.Group();
-    const model = this.assets.model('rocket');
-    if (model) {
-      // Source nose points along +Z; turn it to +X like every other moving thing.
-      model.rotation.y = Math.PI / 2;
-      model.scale.setScalar(3.3);
-      group.add(model);
-    } else {
-      group.add(new THREE.Mesh(new THREE.ConeGeometry(0.3, 1.6, 8).rotateZ(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xffe2a0 })));
+    const body = new THREE.Group();
+    for (const [geometry, material] of this.missile) {
+      const part = new THREE.Mesh(geometry, material);
+      part.castShadow = true;
+      body.add(part);
     }
-    const flare = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.glow, color: 0xffa040, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true }));
-    flare.material.color.setRGB(5, 2.6, 0.8);
-    flare.position.x = -1.7; flare.scale.setScalar(4.2);
+    group.add(body);
+    group.userData.body = body;
+    // Nozzle glow: small and white-hot; the flame itself is the painted plume in Effects.
+    const flare = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.glow, color: new THREE.Color(6, 3.6, 1.6), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true }));
+    flare.position.x = -0.78; flare.scale.setScalar(1.5);
     group.add(flare);
-    // Engine plume: two crossed flame cards, like the nitro jets but hotter and longer.
-    const plume = this.assets.texture('fxPlume') ? null : this.assets.texture('vfxJet');
-    if (plume) {
-      const material = new THREE.MeshBasicMaterial({ map: plume, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, side: THREE.DoubleSide });
-      for (const twist of [0, Math.PI / 2]) {
-        const card = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).translate(0.5, 0, 0), material);
-        card.scale.set(-4.2, 1.1, 1);
-        card.rotation.x = twist;
-        card.position.x = -1.1;
-        group.add(card);
-      }
-    }
-
     return group;
   }
 
@@ -74,9 +78,9 @@ export class Projectiles {
       }
       rocket.position.set(x, 1.3, z);
       rocket.rotation.y = -h;
-      rocket.rotation.x = time * 5;
-      // A slight weave sells the seeker hunting for its target.
-      rocket.position.y = 1.3 + Math.sin(time * 11 + id) * 0.12;
+      // Spin-stabilised, with a slight weave as the seeker hunts its target.
+      rocket.userData.body.rotation.x = time * 7 + id;
+      rocket.position.y = 1.3 + Math.sin(time * 11 + id) * 0.08;
       this.effects.rocketTrail(x, 1.3, z, h, rocket.userData.px, rocket.userData.pz);
       rocket.userData.px = x; rocket.userData.pz = z;
     });

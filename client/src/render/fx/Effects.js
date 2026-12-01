@@ -301,9 +301,9 @@ export class Effects {
   rocketLaunch(x, z, h) {
     if (this.distance(x, z) > 140) return;
     const bx = -Math.cos(h), bz = -Math.sin(h), y = 1.5;
-    this.flashes.line({ x: x - bx * 0.5, y, z: z - bz * 0.5, dx: bx, dz: bz, length: 5, width: 2.6, life: 0.09, fade: 0.6 });
+    this.flashes.line({ x: x - bx * 0.5, y, z: z - bz * 0.5, dx: bx, dz: bz, length: 3.4, width: 1.7, life: 0.08, fade: 0.6 });
     this.sparks.spawn(x, y, z, 0, 0, 0, 0.08, 7, 1, 0.85, 0.6);
-    for (let i = 0; i < 6; i++) this.puffs.spawn({ x: x + bx * (1.5 + i * 0.6), y: y + rnd(0.4), z: z + bz * (1.5 + i * 0.6), size: 1.6 + Math.random(), life: 1.2 + Math.random() * 0.6, grow: 1.8, vx: bx * (6 + Math.random() * 6) + rnd(2), vy: 0.8 + Math.random(), vz: bz * (6 + Math.random() * 6) + rnd(2), r: 0.62, g: 0.6, b: 0.58, a: 0.5, spin: rnd(0.8) });
+    for (let i = 0; i < 6; i++) this.puffs.spawn({ x: x + bx * (1.5 + i * 0.6), y: y + rnd(0.4), z: z + bz * (1.5 + i * 0.6), size: 1 + Math.random() * 0.6, life: 1.1 + Math.random() * 0.5, grow: 2, vx: bx * (6 + Math.random() * 6) + rnd(2), vy: 0.8 + Math.random(), vz: bz * (6 + Math.random() * 6) + rnd(2), r: 0.62, g: 0.6, b: 0.58, a: 0.5, spin: rnd(0.8) });
     for (let i = 0; i < 10; i++) this.sparks.spawn(x, y, z, bx * (14 + Math.random() * 16) + rnd(8), rnd(6), bz * (14 + Math.random() * 16) + rnd(8), 0.2 + Math.random() * 0.2, 1, 1, 0.75, 0.4, 3, 8);
   }
 
@@ -315,11 +315,12 @@ export class Effects {
     const bx = -Math.cos(h), bz = -Math.sin(h);
     if (this.plumes.enabled) {
       // The engine flame is redrawn every frame from a random frame of the loop: it flickers.
-      this.plumes.line({ x: x + bx * 0.9, y, z: z + bz * 0.9, dx: bx, dz: bz, length: 8.5, width: 2.6, life: 0.04, flip: true, fade: 0 });
-      const step = Math.hypot(x - px, z - pz), n = Math.min(14, Math.floor(step / 0.9));
+      this.plumes.line({ x: x + bx * 0.72, y, z: z + bz * 0.72, dx: bx, dz: bz, length: 3.6, width: 1.1, life: 0.04, flip: true, fade: 0 });
+      const step = Math.hypot(x - px, z - pz), n = Math.min(18, Math.floor(step / 0.7));
       for (let i = 0; i <= n; i++) {
-        const f = n ? i / n : 0, sx = px + (x - px) * f + bx * 3.2, sz = pz + (z - pz) * f + bz * 3.2;
-        this.puffs.spawn({ x: sx, y: y + rnd(0.15), z: sz, size: 0.9 + Math.random() * 0.4, life: 1.6 + Math.random() * 0.7, grow: 3, vx: rnd(0.6), vy: 0.35 + Math.random() * 0.4, vz: rnd(0.6), r: 0.76, g: 0.75, b: 0.73, a: 0.3, spin: rnd(0.6) });
+        const f = n ? i / n : 0, sx = px + (x - px) * f + bx * 2.4, sz = pz + (z - pz) * f + bz * 2.4;
+        // A thin pale contrail that widens and thins out behind the missile.
+        this.puffs.spawn({ x: sx, y: y + rnd(0.08), z: sz, size: 0.45 + Math.random() * 0.2, life: 1.4 + Math.random() * 0.6, grow: 4, vx: rnd(0.4), vy: 0.25 + Math.random() * 0.3, vz: rnd(0.4), r: 0.82, g: 0.81, b: 0.79, a: 0.32, spin: rnd(0.6) });
       }
       if (Math.random() < 0.5) this.sparks.spawn(x + bx * 1.2, y, z + bz * 1.2, bx * 16 + rnd(8), rnd(6), bz * 16 + rnd(8), 0.25, 1.4, 1, 0.7, 0.3, 2, 8);
       return;

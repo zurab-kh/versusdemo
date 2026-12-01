@@ -1,8 +1,10 @@
 import { Peer } from 'peerjs';
 
-const OPEN_TIMEOUT = 12000;
+// Opening a link can take a while when the host's tab is busy drawing on a slow device.
+const OPEN_TIMEOUT = 25000;
 // A closed tab is not always announced over WebRTC, so both sides watch for silence.
-const HEARTBEAT_MS = 1500, SILENCE_MS = 6000, PULSE = '_pulse';
+// 12 s of silence before a peer is dropped: slow phones and throttled background tabs can stall for seconds.
+const HEARTBEAT_MS = 1500, SILENCE_MS = 12000, PULSE = '_pulse';
 
 /**
  * Browser-to-browser channel over WebRTC (PeerJS), for hosts that have no server at all, such as

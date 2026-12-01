@@ -2,14 +2,14 @@
 export const ASSET_BASE = './assets/';
 
 export const MODELS = [
-  'car-a', 'car-b', 'car-c', 'rocket', 'mine', 'crate', 'containers', 'crane', 'palm',
+  'car-a', 'car-b', 'car-c', 'mine', 'crate', 'containers', 'crane', 'palm',
   'tiki', 'boat', 'lighthouse', 'balloon', 'lounge', 'tyres',
 ];
 
 export const TEXTURES = {
   asphalt: 'asphalt.jpg', dock: 'dock.jpg', sand: 'sand.jpg', grass: 'grass.jpg', cliff: 'cliff.jpg',
   facadeA: 'facade-a.jpg', facadeB: 'facade-b.jpg', sky: 'sky.jpg',
-  billboardWreckline: 'billboard-wreckline.jpg', billboardKyneta: 'billboard-kyneta.jpg',
+  billboardWreckline: 'billboard-wreckline.jpg', billboardKyneta: 'billboard-kyneta.jpg', billboardNordgrip: 'billboard-nordgrip.jpg',
   barrier: 'barrier.jpg',
   // Painted, frame-by-frame effect sheets (art/source/vfx2).
   fxExplosion: 'fx-explosion.jpg', fxImpact: 'fx-impact.jpg', fxSmoke: 'fx-smoke.jpg', fxMuzzle: 'fx-muzzle.jpg',

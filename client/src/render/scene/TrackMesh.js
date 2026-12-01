@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import { RAMP } from '@shared/constants.js';
-import { hazardTexture, checkerTexture, chevronTexture, glowTexture, kerbTexture, laneTexture, puddleTexture } from '../textures.js';
-import { ribbon } from './ribbon.js';
+import { fenceTexture, hazardTexture, checkerTexture, chevronTexture, glowTexture, kerbTexture, laneTexture, puddleTexture } from '../textures.js';
+import { ribbon, span } from './ribbon.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 /** Marker-light and street-lamp colour per zone: [left, right]. Sodium, tungsten and LED whites. */
 const ZONE_NEON = {
@@ -87,8 +88,17 @@ export function buildTrackMesh(scene, track, assets) {
 
   // Light pylons outside the tunnel and the palm-lined coast.
   const every = 14, max = Math.floor(track.n / every) * 2;
-  const pylons = new THREE.InstancedMesh(new THREE.BoxGeometry(0.35, 7, 0.35).translate(0, 3.5, 0), new THREE.MeshBasicMaterial({ color: 0x191b30 }), max);
-  const lamps = new THREE.InstancedMesh(new THREE.BoxGeometry(2.6, 0.3, 0.6), new THREE.MeshBasicMaterial(), max);
+  // Street lamps: a tapered pole on a footing, an arm reaching out over the road and a housing
+  // whose glass glows. Local +X points away from the road; the lamp hangs 2.4 m inward.
+  const lampFrame = mergeGeometries([
+    new THREE.CylinderGeometry(0.22, 0.26, 0.5, 10).translate(0, 0.25, 0),
+    new THREE.CylinderGeometry(0.08, 0.13, 8.1, 10).translate(0, 4.05, 0),
+    new THREE.BoxGeometry(2.7, 0.09, 0.09).rotateZ(-0.06).translate(-1.3, 7.95, 0),
+    new THREE.BoxGeometry(0.95, 0.16, 0.4).translate(-2.45, 7.88, 0),
+  ]);
+  const pylons = new THREE.InstancedMesh(lampFrame, new THREE.MeshStandardMaterial({ color: 0x40444b, roughness: 0.45, metalness: 0.75 }), max);
+  pylons.castShadow = true;
+  const lamps = new THREE.InstancedMesh(new THREE.BoxGeometry(0.8, 0.03, 0.3).translate(-2.45, 7.79, 0), new THREE.MeshBasicMaterial({ color: new THREE.Color(2.6, 2.3, 1.9) }), max);
   // Each lamp throws a soft cone and a pool of its colour onto the wet road.
   const additive = { transparent: true, blending: THREE.AdditiveBlending, depthWrite: false };
   const pools = new THREE.InstancedMesh(new THREE.PlaneGeometry(15, 15).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: glowTexture(), opacity: 0.2, ...additive }), max);
@@ -110,7 +120,6 @@ export function buildTrackMesh(scene, track, assets) {
       q.setFromAxisAngle(up, -Math.atan2(nz, nx));
       p.set(track.px[i] + nx * (hw + 1.2), 0, track.pz[i] + nz * (hw + 1.2));
       pylons.setMatrixAt(n, m.compose(p, q, one));
-      p.set(track.px[i] + nx * (hw + 0.1), 7, track.pz[i] + nz * (hw + 0.1));
       lamps.setMatrixAt(n, m.compose(p, q, one));
       lamps.setColorAt(n, neonOf(track, i, side));
       const glow = neonOf(track, i, side).lerp(new THREE.Color(0xffffff), 0.25);
@@ -137,6 +146,34 @@ export function buildTrackMesh(scene, track, assets) {
     pad.renderOrder = 2;
     scene.add(pad);
   }
+
+  // Catch fencing above the barriers on the street and canyon sections, as on a real street
+  // circuit: steel posts every 6 m carrying a diamond mesh that fades into a haze at distance.
+  const mesh = fenceTexture();
+  const fenceMaterial = new THREE.MeshStandardMaterial({ map: mesh, color: 0xc4c8ce, roughness: 0.5, metalness: 0.6, alphaTest: 0.35, side: THREE.DoubleSide });
+  const postGeometry = new THREE.CylinderGeometry(0.06, 0.06, 3.4, 6).translate(0, 2.95, 0);
+  const posts = [];
+  for (const zone of track.zones) {
+    if (zone.id !== 'downtown' && zone.id !== 'harbor' && zone.id !== 'hills') continue;
+    const { from, count } = span(zone, 3);
+    if (count < 4) continue;
+    for (const side of [1, -1]) {
+      scene.add(new THREE.Mesh(ribbon(track, ({ x, z, nx, nz, hw, dist }, pos, uv) => {
+        const ox = x + nx * (hw + 0.12) * side, oz = z + nz * (hw + 0.12) * side;
+        pos.push(ox, 1.25, oz, ox, 4.6, oz);
+        uv.push(dist / 1.3, 0, dist / 1.3, 3.35 / 1.3);
+      }, from, count), fenceMaterial));
+      for (let s = from; s < from + count; s += 3) {
+        const k = track.wrap(s), hw = track.hw[k];
+        posts.push(new THREE.Matrix4().makeTranslation(track.px[k] - track.tz[k] * (hw + 0.12) * side, 0, track.pz[k] + track.tx[k] * (hw + 0.12) * side));
+      }
+    }
+  }
+  const fencePosts = new THREE.InstancedMesh(postGeometry, pylons.material, Math.max(1, posts.length));
+  posts.forEach((matrix, i) => fencePosts.setMatrixAt(i, matrix));
+  fencePosts.count = posts.length;
+  fencePosts.computeBoundingSphere();
+  scene.add(fencePosts);
 
   // Jump ramps: steel wedges with hazard striping, lip at the sample the physics launches from.
   const hazard = hazardTexture();

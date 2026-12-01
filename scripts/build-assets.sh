@@ -20,7 +20,7 @@ done
 rm -rf "$T"
 for t in asphalt dock sand grass cliff facade-a facade-b; do convert $S/textures/$t.jpg -resize 1024x1024 -quality 82 $D/textures/$t.jpg; done
 convert $S/textures/sky.jpg -resize 4096x -quality 88 $D/textures/sky.jpg
-for t in billboard-wreckline billboard-kyneta; do convert $S/textures/$t.jpg -resize 1024x -quality 84 $D/textures/$t.jpg; done
+for t in billboard-wreckline billboard-kyneta billboard-nordgrip; do convert $S/textures/$t.jpg -resize 1024x -quality 84 $D/textures/$t.jpg; done
 for t in sign-neonbay sign-turbo sign-kyneta; do convert $S/textures/$t.jpg -resize 1024x -quality 82 $D/textures/$t.jpg; done
 convert $S/textures/barrier.jpg -resize 1024x -quality 84 $D/textures/barrier.jpg
 convert $S/textures/keyart.jpg -resize 1920x -quality 80 $D/textures/keyart.jpg

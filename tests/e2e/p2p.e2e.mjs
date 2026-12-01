@@ -31,11 +31,16 @@ async function open(name) {
   const context = await browser.newContext({ viewport: { width: 800, height: 450 } }); // separate profile per player
   const page = await context.newPage();
   page.on('pageerror', (e) => errors.push(`${name}: ${e.message}`));
+  page.on('console', (m) => { if (m.type() === 'error' || /peer|channel|host/i.test(m.text())) console.log(`[${name}] ${m.type()}: ${m.text().slice(0, 200)}`); });
   await page.goto(URL, { waitUntil: 'domcontentloaded', timeout: 120000 });
   await page.waitForSelector('#callsign', { timeout: 180000 });
   await page.fill('#callsign', name);
-  await page.click('[data-act="play"]');
-  await page.waitForFunction(() => window.__wreckline && window.__wreckline.state.connected && window.__wreckline.state.roster.size > 0, null, { timeout: 40000 });
+  return page;
+}
+/** Pages load first (slow under software rendering); joining happens once both are ready. */
+async function enter(page) {
+  await page.click('[data-act="play"]', { timeout: 120000 });
+  await page.waitForFunction(() => window.__wreckline && window.__wreckline.state.connected && window.__wreckline.state.roster.size > 0, null, { timeout: 120000 });
   return page;
 }
 const stateOf = (page) => page.evaluate(() => {
@@ -49,9 +54,9 @@ const stateOf = (page) => page.evaluate(() => {
 });
 
 try {
-  const host = await open('Anna');
-  const guest = await open('Boris');
-  await guest.waitForFunction(() => window.__wreckline.state.roster.size === 2, null, { timeout: 20000 });
+  const host = await open('Anna'), guest = await open('Boris');
+  await enter(host); await enter(guest);
+  await guest.waitForFunction(() => window.__wreckline.state.roster.size === 2, null, { timeout: 60000 });
   let sh = await stateOf(host), sg = await stateOf(guest);
   assert.equal(sh.mode, 'host'); assert.equal(sg.mode, 'guest');
   assert.deepEqual(sh.drivers, ['Anna', 'Boris']); assert.deepEqual(sg.drivers, ['Anna', 'Boris']);
@@ -80,7 +85,7 @@ try {
   assert.deepEqual(errors, [], 'no page errors');
   console.log('P2P E2E PASSED');
 } catch (error) {
-  console.error('P2P E2E FAILED:', error.message);
+  console.error('P2P E2E FAILED:', error.message); console.error('page errors:', errors.slice(0, 5));
   if (errors.length) console.error(errors.join('\n'));
   process.exitCode = 1;
 } finally {

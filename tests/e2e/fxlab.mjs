@@ -28,7 +28,7 @@ try {
   page.on('pageerror', (e) => console.log('PAGE ERROR', e.message));
   await page.goto(`http://localhost:${PORT}/?room=fxlab&quality=medium`, { waitUntil: 'domcontentloaded', timeout: 120000 });
   await page.waitForSelector('#callsign', { timeout: 180000 });
-  await page.fill('#callsign', 'Lab'); await page.click('[data-act="play"]');
+  await page.fill('#callsign', 'Lab'); await page.click('[data-act="play"]', { timeout: 120000 });
   await page.waitForFunction(() => window.__wreckline.state.roster.size > 0, null, { timeout: 30000 });
   await page.locator('[data-act="start"]').dispatchEvent('pointerdown');
   await page.waitForFunction(() => window.__wreckline.state.phase === 'race', null, { timeout: 90000 });

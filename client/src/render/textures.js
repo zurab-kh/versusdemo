@@ -15,9 +15,12 @@ function canvas(w, h, draw) {
 export function laneTexture() {
   const tex = canvas(256, 512, (g, w, h) => {
     g.clearRect(0, 0, w, h);
-    g.fillStyle = '#9fc4d8';
     g.fillStyle = '#d8c990';
     g.fillRect(w / 2 - 2.5, 0, 5, h * 0.45);
+    // Continuous white edge lines just inside the kerbs.
+    g.fillStyle = '#e6e6e2';
+    g.fillRect(w * 0.075, 0, 4, h);
+    g.fillRect(w * 0.925 - 4, 0, 4, h);
   });
   tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
   return tex;
@@ -70,6 +73,22 @@ export function litWindowsMask(source) {
   });
   tex.wrapS = source.wrapS; tex.wrapT = source.wrapT;
   tex.repeat.copy(source.repeat);
+  return tex;
+}
+
+/** Chain-link mesh for catch fences: thin steel diamonds on a transparent background. */
+export function fenceTexture() {
+  const tex = canvas(128, 128, (g, w, h) => {
+    g.clearRect(0, 0, w, h);
+    g.strokeStyle = 'rgba(225, 228, 232, 1)';
+    g.lineWidth = 3;
+    for (let i = -1; i <= 1; i++) {
+      g.beginPath(); g.moveTo(i * w, 0); g.lineTo(i * w + w, h); g.stroke();
+      g.beginPath(); g.moveTo(i * w + w, 0); g.lineTo(i * w, h); g.stroke();
+    }
+    // A horizontal rail band at the top edge of each tile row reads as the fence's top tube.
+  });
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
   return tex;
 }
 

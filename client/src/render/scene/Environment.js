@@ -169,6 +169,7 @@ export function buildEnvironment(scene, track, assets) {
   // a handful of draw calls. Towers never stand on the road, the beach or the water.
   const near = {};
   const roofs = [];
+  const towers = [];
   const kinds = [
     { pos: [], uv: [], idx: [], roofPos: [], roofIdx: [], map: 'facadeA' },
     { pos: [], uv: [], idx: [], roofPos: [], roofIdx: [], map: 'facadeB' },
@@ -192,11 +193,35 @@ export function buildEnvironment(scene, track, assets) {
       const w = 22 + rand() * 16, d = 22 + rand() * 16;
       const tall = downtown ? 60 + rand() * 120 : 22 + rand() * 46;
       const h = tall * (dist < 90 ? 0.75 : 1) + (rand() < 0.07 ? 90 : 0);
-      box(kinds[rand() < (downtown ? 0.7 : 0.3) ? 0 : 1], x, z, w, d, h, (rand() - 0.5) * 0.5, 22);
+      const yaw = (rand() - 0.5) * 0.5;
+      box(kinds[rand() < (downtown ? 0.7 : 0.3) ? 0 : 1], x, z, w, d, h, yaw, 22);
+      towers.push({ x, z, w, d, h, yaw, units: Math.floor(rand() * 4), seed: rand() });
       if (h > 55 && dist < 190) roofs.push({ x, z, h, toX: track.px[i] - x, toZ: track.pz[i] - z, index: i });
     }
   }
   const roofMaterial = new THREE.MeshStandardMaterial({ color: 0x2a2b30, roughness: 0.9, side: THREE.DoubleSide });
+  // Every tower gets a cornice band at the top and a few plant rooms or AC units on the roof,
+  // so the skyline has real silhouettes instead of clean-cut boxes. Two instanced draws in all.
+  const unit = new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0);
+  const crownMaterial = new THREE.MeshStandardMaterial({ color: 0x55575c, roughness: 0.85, metalness: 0.1 });
+  const plantMaterial = new THREE.MeshStandardMaterial({ color: 0x8a8c90, roughness: 0.7, metalness: 0.3 });
+  const crowns = new THREE.InstancedMesh(unit, crownMaterial, towers.length);
+  const plant = new THREE.InstancedMesh(unit, plantMaterial, towers.length * 3);
+  const mtx = new THREE.Matrix4(), rot = new THREE.Quaternion(), at = new THREE.Vector3(), size = new THREE.Vector3(), Y = new THREE.Vector3(0, 1, 0);
+  let units = 0;
+  towers.forEach((t, i) => {
+    rot.setFromAxisAngle(Y, -t.yaw);
+    crowns.setMatrixAt(i, mtx.compose(at.set(t.x, t.h - 0.2, t.z), rot, size.set(t.w + 0.9, 1.4, t.d + 0.9)));
+    for (let k = 0; k < Math.min(3, t.units); k++) {
+      const f = (t.seed * 7 + k * 0.37) % 1, g = (t.seed * 13 + k * 0.61) % 1;
+      const lx = (f - 0.5) * t.w * 0.6, lz = (g - 0.5) * t.d * 0.6;
+      at.set(t.x + lx * Math.cos(t.yaw) - lz * Math.sin(t.yaw), t.h, t.z + lx * Math.sin(t.yaw) + lz * Math.cos(t.yaw));
+      plant.setMatrixAt(units++, mtx.compose(at, rot, size.set(3 + f * 5, 2 + g * 3.5, 3 + g * 4)));
+    }
+  });
+  plant.count = units;
+  crowns.computeBoundingSphere(); plant.computeBoundingSphere();
+  scene.add(crowns, plant);
   // Glass curtain wall for the towers, weathered concrete for the housing blocks.
   const surface = { facadeA: { roughness: 0.2, metalness: 0.55, envMapIntensity: 1.1 }, facadeB: { roughness: 0.85, metalness: 0, envMapIntensity: 0.3 } };
   for (const kind of kinds) {

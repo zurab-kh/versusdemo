@@ -31,7 +31,7 @@ try {
   await page.click('[data-act="play"]', { timeout: 120000 });
   await page.waitForFunction(() => window.__wreckline.state.roster.size > 0, null, { timeout: 60000 });
   await page.locator('[data-buyin="250"]').dispatchEvent('pointerdown');
-  await page.waitForFunction(() => window.__wreckline.state.pool.buyIn === 250, null, { timeout: 8000 });
+  await page.waitForFunction(() => window.__wreckline.state.pool.buyIn === 250, null, { timeout: 60000 });
   await sleep(1500);
   await page.screenshot({ path: path.join(out, 'shot-lobby.png') });
 
