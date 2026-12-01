@@ -61,7 +61,7 @@ export function encodeRoster(room) {
       lap: Math.max(0, c.lapsDone), place: c.place,
       maxHp: c.stats.maxHp, shieldMax: c.stats.shieldMax,
       up: c.up, fin: c.finished, ft: round2(c.finishTime),
-      ch: c.loadout.ch, gun: activeGun(c), tu: c.loadout.tu,
+      ch: c.loadout.ch, gun: activeGun(c), tu: c.loadout.tu, pr: Math.round(c.progress),
     });
   }
   return { t: S.ROSTER, cars, pool: room.pool.view(), humans: room.players.size, owner: room.owner ? room.owner.carId : 0 };

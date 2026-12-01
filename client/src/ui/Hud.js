@@ -16,15 +16,17 @@ export class Hud {
   constructor(root, ctx, track) {
     this.root = root;
     this.state = ctx.state;
+    this.spacing = track.spacing;
     root.innerHTML = `
-      <div class="hud-race">
-        <div class="stat panel"><div class="eyebrow" data-l="pos"></div><div class="v num" data-el="pos"></div></div>
-        <div class="stat panel"><div class="eyebrow" data-l="lap"></div><div class="v num" data-el="lap"></div></div>
-        <div class="stat panel"><div class="eyebrow" data-l="time"></div><div class="v num" data-el="time" style="font-size:24px;padding-top:4px"></div></div>
+      <div class="tower">
+        <div class="tower-head panel">
+          <div class="pos-big num" data-el="pos"></div>
+          <div class="tower-meta"><div class="lapline num"><span data-l="lap"></span> <b data-el="lap"></b></div><div class="clock num" data-el="time"></div></div>
+        </div>
+        <div class="tower-rows panel" data-el="board"></div>
+        <div class="tower-pool panel" data-el="slip" hidden></div>
+        <div class="feed" data-el="feed"></div>
       </div>
-      <div class="board panel" data-el="board"></div>
-      <div class="feed" data-el="feed"></div>
-      <div class="live-slip panel" data-el="slip" hidden></div>
       <div class="speedfx" data-el="speedfx"></div>
       <div class="flashfx" data-el="flashfx"></div>
       <div class="dmg-layer" data-el="dmg"></div>
@@ -154,12 +156,15 @@ export class Hud {
     setHtml(el.pos, `${info.place}<small>/${state.roster.size}</small>`);
     setHtml(el.lap, `${Math.min(LAPS, info.lap + 1)}<small>/${LAPS}</small>`);
 
-    setHtml(el.board, state.order.map((c) => {
+    // Timing tower: gap to the leader in metres along the lap, like a broadcast interval column.
+    const leader = state.order[0], spacing = this.spacing;
+    setHtml(el.board, state.order.map((c, i) => {
       const live = state.cars.get(c.id);
       const dead = live && !(live.flags & CAR_FLAG.ALIVE);
-      return `<div class="board-row ${c.id === state.myId ? 'me' : ''} ${dead ? 'dead' : ''}">
+      const gap = c.fin ? t('finishedShort') : i === 0 ? t('leader') : leader && c.pr != null ? '+' + Math.max(0, Math.round((leader.pr - c.pr) * spacing)) + ' m' : '';
+      return `<div class="trow ${c.id === state.myId ? 'me' : ''} ${dead ? 'dead' : ''}">
         <span class="pos num">${c.place}</span><span class="dot" style="color:${CAR_COLORS[c.color]}"></span>
-        <span class="nm">${esc(c.name)}${c.fin ? ' 🏁' : ''}</span><span class="lv num">${t('level')}${c.lvl}</span><span class="kl num">${c.kills}✕</span></div>`;
+        <span class="nm">${esc(c.name)}</span><span class="gap num">${gap}</span><span class="kl num">${c.kills ? c.kills + '✕' : ''}</span></div>`;
     }).join(''));
 
     const up = state.me.up, me = state.me;
@@ -175,14 +180,7 @@ export class Hud {
 
     const pool = state.pool, staked = state.me.staked;
     el.slip.hidden = !staked || state.phase !== PHASE.RACE;
-    if (!el.slip.hidden) {
-      const leading = info.place === 1;
-      setHtml(el.slip, `
-        <div class="row"><span class="eyebrow">${t('pool')}</span><span class="tag demo">${t('demo')}</span></div>
-        <div class="row" style="margin-top:6px"><span>${t('prize')}</span><b class="num" style="color:var(--gold);font-size:18px">${pool.prize.toLocaleString('en-US')}</b></div>
-        <div class="row"><span class="lose">${t('yourStake')}</span><span class="num">${pool.buyIn}</span></div>
-        <div class="row"><span class="${leading ? 'win' : 'lose'}">${leading ? t('leading') : t('nowAt', { place: info.place })}</span></div>`);
-    }
+    if (!el.slip.hidden) setHtml(el.slip, `<span>${t('prize')}<b class="num">${pool.prize.toLocaleString('en-US')}</b></span><span class="tag demo">${t('demo')}</span>`);
   }
 
   /** Big centre-screen message (countdown digits, wrecked notice). Empty string clears it. */
