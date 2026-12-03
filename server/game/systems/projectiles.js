@@ -1,10 +1,11 @@
 import { EV } from '../../../shared/protocol.js';
 import { WEAPONS } from '../../../shared/combat/weapons.js';
 import { CAR_RADIUS } from '../../../shared/constants.js';
-import { clamp } from '../../../shared/math.js';
+import { leadPoint, stepRocket } from '../../../shared/combat/rocket.js';
 import { applyDamage } from './damage.js';
 
 const near = { index: 0, lateral: 0, nx: 0, nz: 0 };
+const aim = { x: 0, y: 0, z: 0 };
 
 /** Radial damage with linear falloff; the owner is spared so mines/rockets are not self-traps. */
 export function explode(world, x, z, radius, damage, ownerId, weapon) {
@@ -24,44 +25,11 @@ export function projectileSystem(world, dt) {
   for (let i = world.rockets.length - 1; i >= 0; i--) {
     const r = world.rockets[i];
     r.life -= dt;
-    r.age += dt;
-    let speed = Math.hypot(r.vx, r.vy, r.vz) || 1;
-    let dx = r.vx / speed, dy = r.vy / speed, dz = r.vz / speed;
-    speed = Math.min(R.speed, speed + R.accel * dt);
-
-    // Where it wants to go: the target's centre a beat ahead of where it is, otherwise the road ahead.
+    // Locked rockets lead their target; a free-fired one (or one whose target died) follows the road.
     const target = world.cars.get(r.target);
-    let tx, ty, tz;
-    if (target && target.alive) {
-      const lead = Math.min(0.35, Math.hypot(target.x - r.x, target.z - r.z) / R.speed);
-      tx = target.x + target.vx * lead; ty = 1.1 + (target.y || 0); tz = target.z + target.vz * lead;
-    } else {
-      const ahead = world.track.pointAt(r.ti + 40);
-      tx = ahead.x; ty = 1.2; tz = ahead.z;
-    }
-    // A close target gets a shorter climb, so the rocket can still come down onto it.
-    const range = Math.hypot(tx - r.x, tz - r.z);
-    if (r.age < Math.min(R.boost, range / 120)) {
-      // The climb: nose eases over towards level, which gives the arc its apex.
-      dy -= 1.15 * dt;
-    } else {
-      // Homing: rotate the heading towards the aim point, at most `turn` radians this tick,
-      // a little harder the closer it gets so the dive commits.
-      let wx = tx - r.x, wy = ty - r.y, wz = tz - r.z;
-      const dist = Math.hypot(wx, wy, wz) || 1;
-      wx /= dist; wy /= dist; wz /= dist;
-      const angle = Math.acos(clamp(dx * wx + dy * wy + dz * wz, -1, 1));
-      const turn = R.turn * (dist < 35 ? 2.2 : 1) * dt;
-      if (angle > 1e-4) {
-        const k = Math.min(1, turn / angle);
-        dx += (wx - dx) * k; dy += (wy - dy) * k; dz += (wz - dz) * k;
-      }
-    }
-    const n = Math.hypot(dx, dy, dz) || 1;
-    r.vx = (dx / n) * speed; r.vy = (dy / n) * speed; r.vz = (dz / n) * speed;
-    r.x += r.vx * dt; r.y += r.vy * dt; r.z += r.vz * dt;
-    r.h = Math.atan2(r.vz, r.vx);
-    r.pitch = Math.asin(clamp(r.vy / speed, -1, 1));
+    if (target && target.alive) leadPoint(r, target, aim);
+    else { const ahead = world.track.pointAt(r.ti + 40); aim.x = ahead.x; aim.y = 1.4; aim.z = ahead.z; }
+    stepRocket(r, aim.x, aim.y, aim.z, dt);
 
     world.track.nearest(r.x, r.z, r.ti, near);
     r.ti = near.index;

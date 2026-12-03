@@ -199,10 +199,19 @@ test('a rocket climbs out of the roof pod, then dives onto its target', async ()
   Object.assign(target, { x: p.x, z: p.z, vx: 0, vz: 0, protect: 0 });
   Object.assign(shooter, { vx: 0, vz: 0, h: Math.atan2(p.z - shooter.z, p.x - shooter.x), protect: 0 });
   const hp = target.hp;
+  // Hold the target in the sights until the pod reports a full lock, the victim being told.
+  shooter.input = { th: 0, st: 0, f: 0 };
+  let ticks = 0;
+  while (shooter.lock.progress < 1 && ticks++ < 120) { Object.assign(target, { vx: 0, vz: 0 }); weaponSystem(room.world, DT); }
+  assert.equal(shooter.lock.id, target.id, 'the pod locks onto the car in its sights');
+  assert.ok(ticks * DT > 0.5 && ticks * DT < 0.9, 'lock-on takes a beat: ' + (ticks * DT).toFixed(2) + ' s');
+  assert.equal(target.lockedBy.id, shooter.id, 'the victim knows who has locked them');
   shooter.input = { th: 0, st: 0, f: 8 };
   weaponSystem(room.world, DT);
   shooter.input = { th: 0, st: 0, f: 0 };
   assert.equal(room.world.rockets.length, 1, 'one rocket launched');
+  assert.equal(room.world.rockets[0].target, target.id, 'and it is guided');
+  assert.equal(shooter.lock.progress, 0, 'the pod re-acquires after a launch');
   let peak = 0;
   for (let i = 0; i < 240 && room.world.rockets.length; i++) {
     peak = Math.max(peak, room.world.rockets[0].y);

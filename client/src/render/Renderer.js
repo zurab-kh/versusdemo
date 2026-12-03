@@ -18,6 +18,7 @@ import { Quality } from './Quality.js';
 import { SunFlare } from './fx/SunFlare.js';
 import { buildNightlife } from './scene/Nightlife.js';
 import { buildTerrain } from './scene/Terrain.js';
+import { LockArc } from './fx/LockArc.js';
 
 /**
  * Owns the WebGL context, scene graph and post-processing. It is told what to draw each frame;
@@ -101,6 +102,7 @@ export class Renderer {
     this.scene.add(this.reticle);
     this.projected = new THREE.Vector3();
     this.raycaster = new THREE.Raycaster(); // used by diagnostics and tools
+    this.lockArc = new LockArc(this.scene);
     this.pickups = new Pickups(this.scene, track, assets);
     this.chase = new ChaseCamera(this.camera, track);
     // Real headlights for the local car: one spot light that actually illuminates the road.
@@ -204,6 +206,25 @@ export class Renderer {
     const pulse = 5.2 + Math.sin(time * 10) * 0.5;
     this.reticle.scale.set(pulse, pulse, 1);
     this.reticle.material.rotation = time * 1.5;
+  }
+
+  /**
+   * World point → CSS pixels. Off-screen (or behind the camera) points are pinned to the screen
+   * edge `margin` pixels in, with `off` set and `angle` pointing from the centre towards them.
+   */
+  toScreenEdge(x, y, z, margin = 60, marginX = margin) {
+    const v = this.projected.set(x, y, z).project(this.camera);
+    const w = window.innerWidth, h = window.innerHeight;
+    let nx = v.x, ny = v.y;
+    const behind = v.z > 1;
+    if (behind) { nx = -nx; ny = -ny; }
+    const inside = !behind && Math.abs(nx) <= 1 && Math.abs(ny) <= 1;
+    if (inside) return { x: (nx * 0.5 + 0.5) * w, y: (-ny * 0.5 + 0.5) * h, off: false, angle: 0 };
+    // Scale the direction so it touches the inset screen rectangle.
+    const hx = (w / 2 - marginX) / (w / 2), hy = (h / 2 - margin) / (h / 2);
+    const k = Math.min(hx / Math.max(1e-4, Math.abs(nx)), hy / Math.max(1e-4, Math.abs(ny)));
+    const ex = nx * k, ey = ny * k;
+    return { x: (ex * 0.5 + 0.5) * w, y: (-ey * 0.5 + 0.5) * h, off: true, angle: Math.atan2(-ey, ex) };
   }
 
   /** World point → CSS pixels, or null when it is behind the camera. */

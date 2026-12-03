@@ -50,6 +50,7 @@ export default {
   arsenalStock: 'Fitted to every car from the start', arsenalPickups: 'Weapon crates on the track hand out, for a while:', sec: 's',
   buff_rail: 'Laser for {n} s · hold fire to charge', buff_scatter: 'Scattergun for {n} s', buff_cannon: 'Autocannon for {n} s',
   leader: 'Leader', finishedShort: 'Finished',
+  locking: 'Locking', lockingYou: 'Being locked', lockedOnYou: 'Locked on you',
   upg: {
     mg_damage: ['Hollow Points', '+25% primary gun damage'],
     mg_rate: ['Twin Feed', '+22% rate of fire'],

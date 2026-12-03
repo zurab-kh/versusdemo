@@ -17,6 +17,7 @@ export function createCar({ id, name, color, bot = false, skill = 1, loadout = D
     cd: { mg: 0, rocket: 0, mine: 0, tesla: 0, ram: 0 },
     lastHitBy: 0, lastHitAt: -99, overcharge: 0, streak: 0, heat: 0, overheat: 0, charge: 0, charging: false,
     buff: { gun: '', time: 0 },
+    lock: { id: 0, progress: 0, lost: 0 }, lockedBy: { id: 0, progress: 0 },
     // Progression
     up: {}, stats: computeStats({}, sanitizeLoadout(loadout)),
     xp: 0, level: 1, pending: 0, choices: null,
@@ -36,6 +37,7 @@ export function resetCarForMatch(car) {
   car.stats = computeStats(car.up, car.loadout);
   car.hp = car.stats.maxHp;
   car.overcharge = 0; car.streak = 0; car.buff = { gun: '', time: 0 }; car.charging = false;
+  car.lock = { id: 0, progress: 0, lost: 0 }; car.lockedBy = { id: 0, progress: 0 };
   car.shield = 0; car.shieldDelay = 0;
   car.alive = true; car.respawn = 0; car.protect = 0; car.firing = false;
   car.cd.mg = car.cd.rocket = car.cd.mine = car.cd.tesla = car.cd.ram = 0;

@@ -50,7 +50,8 @@ export function botSystem(world, dt) {
       if (car.heat > 0.85) ai.cooling = true; else if (car.heat < 0.3) ai.cooling = false;
       if (!ai.cooling && findTarget(world, car, gun.range * 0.9, gun.cone * 1.2)) flags |= INPUT.FIRE;
       ai.rocketWait = (ai.rocketWait ?? 2 + world.rng() * 4) - dt;
-      if (car.stats.rocketTier && ai.rocketWait <= 0 && findTarget(world, car, 75, 0.25)) { flags |= INPUT.ROCKET; ai.rocketWait = 3 + world.rng() * 5; }
+      // Bots fire only with a full lock (and not on every reload), like a careful player.
+      if (car.stats.rocketTier && ai.rocketWait <= 0 && car.lock.progress >= 1) { flags |= INPUT.ROCKET; ai.rocketWait = 2 + world.rng() * 4; }
       if (car.stats.mineTier && chasedBy(world, car)) flags |= INPUT.MINE;
 
       if (car.choices) {

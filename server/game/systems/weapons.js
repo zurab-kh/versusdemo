@@ -2,6 +2,7 @@ import { INPUT, CAR_RADIUS, TIMING } from '../../../shared/constants.js';
 import { EV } from '../../../shared/protocol.js';
 import { WEAPONS } from '../../../shared/combat/weapons.js';
 import { CHASSIS, GUNS, GUN_IDS, activeGun } from '../../../shared/garage/loadout.js';
+import { LOCK_HOLD, LOCK_TIME, launchRocket } from '../../../shared/combat/rocket.js';
 import { wrapAngle, round2 } from '../../../shared/math.js';
 import { applyDamage } from './damage.js';
 
@@ -24,6 +25,7 @@ export function findTarget(world, car, range, cone) {
 }
 
 export function weaponSystem(world, dt) {
+  for (const car of world.cars.values()) { car.lockedBy.id = 0; car.lockedBy.progress = 0; }
   for (const car of world.cars.values()) {
     const cd = car.cd;
     cd.mg -= dt; cd.rocket = Math.max(0, cd.rocket - dt); cd.mine = Math.max(0, cd.mine - dt); cd.tesla -= dt;
@@ -59,6 +61,7 @@ export function weaponSystem(world, dt) {
       if (cd.mg < 0) cd.mg = 0;
     }
 
+    if (car.stats.rocketTier) updateLock(world, car, dt);
     if (flags & INPUT.ROCKET && car.stats.rocketTier && cd.rocket <= 0) fireRocket(world, car);
     if (flags & INPUT.MINE && car.stats.mineTier && cd.mine <= 0) dropMine(world, car);
     if (car.stats.teslaTier && cd.tesla <= 0) teslaPulse(world, car);
@@ -110,25 +113,54 @@ function fireGun(world, car) {
   }
 }
 
+/**
+ * Rocket lock-on. The pod needs the same target held in its cone for LOCK_TIME seconds; the lock
+ * then holds through a wider cone and a little more range, and survives a short loss of sight.
+ * Locks only build while the launcher is reloaded. Who is locked is mirrored onto the victim.
+ */
+export function updateLock(world, car, dt) {
+  const cfg = WEAPONS.rocket, lock = car.lock;
+  const current = lock.id ? world.cars.get(lock.id) : null;
+  const usable = (other, cone, range) => {
+    if (!other || other === car || !other.alive || other.finished || other.protect > 0) return false;
+    const dx = other.x - car.x, dz = other.z - car.z, dist = Math.hypot(dx, dz);
+    return dist <= range && dist > 0.5 && Math.abs(wrapAngle(Math.atan2(dz, dx) - car.h)) <= cone;
+  };
+  const ready = car.cd.rocket <= 0 && car.alive && !car.finished;
+  if (current && usable(current, cfg.lockCone * LOCK_HOLD.cone, cfg.lockRange * LOCK_HOLD.range)) {
+    lock.lost = 0;
+    if (ready) lock.progress = Math.min(1, lock.progress + dt / LOCK_TIME[car.stats.rocketTier - 1]);
+  } else if (current && lock.lost < LOCK_HOLD.grace) {
+    lock.lost += dt; // brief loss of sight (a car crossing, a kink in the road): hold on
+  } else {
+    const next = ready ? findTarget(world, car, cfg.lockRange, cfg.lockCone) : null;
+    lock.id = next ? next.id : 0; lock.progress = 0; lock.lost = 0;
+  }
+  if (!ready && lock.progress < 1) lock.progress = Math.max(0, lock.progress - dt);
+  // Tell the victim: the strongest lock on each car.
+  if (lock.id) {
+    const victim = world.cars.get(lock.id);
+    if (victim && lock.progress > (victim.lockedBy.progress || 0)) { victim.lockedBy.id = car.id; victim.lockedBy.progress = lock.progress; }
+  }
+}
+
 function fireRocket(world, car) {
   const cfg = WEAPONS.rocket, tier = car.stats.rocketTier;
   car.cd.rocket = cfg.cooldown[tier - 1];
-  const target = findTarget(world, car, cfg.lockRange, cfg.lockCone);
+  // Only a full lock guides the rocket; fired without one it flies down the road.
+  const target = car.lock.progress >= 1 ? car.lock.id : 0;
   // The top launcher tier fires a pair: one from each side, fanning out before they home in.
   const pods = tier >= cfg.damage.length ? [-1, 1] : [0];
   // Rockets leave the roof pod pitched up and climb before they turn onto the target.
   const podY = (CHASSIS[car.loadout.ch] || CHASSIS.brawler).pod + (car.y || 0);
   for (const side of pods) {
-    const h = car.h + side * 0.22, c = Math.cos(cfg.launchPitch) * cfg.launchSpeed;
     world.rockets.push({
-      id: world.nextEntityId++, owner: car.id, tier, age: 0,
-      x: car.x - Math.cos(car.h) * 0.6 - Math.sin(car.h) * side * 0.45, y: podY, z: car.z - Math.sin(car.h) * 0.6 + Math.cos(car.h) * side * 0.45,
-      // Inherit the car's own speed so a rocket fired at full pace does not fall behind its launcher.
-      vx: Math.cos(h) * c + car.vx, vy: Math.sin(cfg.launchPitch) * cfg.launchSpeed, vz: Math.sin(h) * c + car.vz,
-      h, pitch: cfg.launchPitch,
-      life: cfg.life, target: target ? target.id : 0, ti: car.ti, damageScale: pods.length > 1 ? 0.62 : 1,
+      id: world.nextEntityId++, owner: car.id, tier, ...launchRocket(car, podY, side),
+      life: cfg.life, target, ti: car.ti, damageScale: pods.length > 1 ? 0.62 : 1,
     });
   }
+  world.emit(EV.LAUNCH, car.id, target);
+  car.lock.progress = 0; // the pod has to re-acquire after every launch
 }
 
 function dropMine(world, car) {

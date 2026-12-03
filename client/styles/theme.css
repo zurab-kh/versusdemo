@@ -280,3 +280,36 @@ body.touch .speedo { top: 8px; right: 12px; bottom: auto; }
 body.touch .vitals { left: auto; right: 12px; top: 116px; bottom: auto; width: 230px; }
 body.touch .minimap { display: none; }
 body.touch .xp { left: 50%; right: auto; top: 10px; bottom: auto; transform: translateX(-50%); width: min(340px, 30vw); border-radius: 2px; }
+
+/* ── Rocket lock-on, v2 ─────────────────────────────────────────────────────────────────
+   Acquiring: amber, a ring fills clockwise and the brackets close in. Locked: red, tight
+   brackets, one flash, the name and range. Off-screen: a small chip pinned to the edge with
+   an arrow pointing at the target. */
+.reticle { color: #ffb000; }
+.reticle.locked { color: #ff3b2e; }
+.reticle svg:not(.edge-arrow) { filter: drop-shadow(0 0 4px rgba(0, 0, 0, 0.9)) drop-shadow(0 0 6px currentColor); }
+.reticle .ring { stroke-width: 1.2; stroke-dasharray: 2 7; opacity: 0.6; }
+.reticle .track { stroke-width: 3; opacity: 0.18; }
+.reticle .progress { stroke-width: 3; stroke-dasharray: 295.3; stroke-dashoffset: 295.3; stroke-linecap: butt; transition: stroke-dashoffset 0.12s linear; }
+.reticle .brackets { transform-box: view-box; transform-origin: 0 0; transition: transform 0.12s linear; }
+.reticle .brackets path { stroke-width: 3.5; }
+.reticle:not(.locked) .pip { animation: none; opacity: 0.55; }
+.reticle.locked .ring { animation-duration: 1.6s; opacity: 0.9; }
+.reticle.snap svg:not(.edge-arrow) { animation: reticle-snap 0.32s ease-out; }
+@keyframes reticle-snap { 0% { transform: scale(1.35); opacity: 0.4; } 100% { transform: scale(1); opacity: 1; } }
+.reticle .tag-line { background: #8a5e00; color: #fff; }
+.reticle.locked .tag-line { background: #d8362a; }
+.reticle .edge-arrow { display: none; position: absolute; left: -16px; top: -16px; width: 32px; height: 32px; overflow: visible; transform: rotate(var(--angle)) translateX(26px); }
+.reticle .edge-arrow path { fill: currentColor; stroke: rgba(0, 0, 0, 0.7); stroke-width: 1.5; }
+.reticle.off .edge-arrow { display: block; }
+.reticle.off .ticks, .reticle.off .ring { display: none; }
+
+/* Threat: someone is locking on to you. A red bar under the timing tower's level, top centre. */
+.threat {
+  position: absolute; left: 50%; top: 10px; transform: translateX(-50%); min-width: 240px; padding: 5px 14px 7px;
+  background: rgba(40, 8, 6, 0.92); border-left: 4px solid #ff3b2e; color: #ffd6d2; font: 700 15px var(--display);
+}
+.threat[hidden] { display: none; }
+.threat i { display: block; height: 3px; margin-top: 4px; background: #ff3b2e; transition: width 0.12s linear; }
+.threat.solid { background: rgba(120, 14, 8, 0.95); color: #fff; animation: incoming 0.4s steps(2) infinite; }
+body.touch .threat { top: 52px; }

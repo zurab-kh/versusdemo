@@ -33,13 +33,17 @@ export class Hud {
       <div class="lock" data-el="lock" hidden></div>
       <div class="reticle" data-el="reticle" hidden>
         <svg viewBox="-60 -60 120 120" aria-hidden="true">
-          <circle class="ring" r="50"/>
-          <g class="brackets"><path d="M-44 -26 V-44 H-26"/><path d="M44 -26 V-44 H26"/><path d="M-44 26 V44 H-26"/><path d="M44 26 V44 H26"/></g>
-          <g class="ticks"><path d="M0 -58 V-46"/><path d="M0 58 V46"/><path d="M-58 0 H-46"/><path d="M58 0 H46"/></g>
-          <path class="pip" d="M0 -7 L7 0 L0 7 L-7 0 Z"/>
+          <circle class="ring" r="54"/>
+          <circle class="track" r="47"/>
+          <circle class="progress" r="47" data-el="reticleArc" transform="rotate(-90)"/>
+          <g class="brackets" data-el="reticleBrackets"><path d="M-36 -18 V-36 H-18"/><path d="M36 -18 V-36 H18"/><path d="M-36 18 V36 H-18"/><path d="M36 18 V36 H18"/></g>
+          <g class="ticks"><path d="M0 -60 V-50"/><path d="M0 60 V50"/><path d="M-60 0 H-50"/><path d="M60 0 H50"/></g>
+          <path class="pip" d="M0 -8 L8 0 L0 8 L-8 0 Z"/>
         </svg>
+        <svg class="edge-arrow" viewBox="-20 -20 40 40" aria-hidden="true"><path d="M-8 -12 L14 0 L-8 12 L-3 0 Z"/></svg>
         <div class="tag-line" data-el="reticleText"></div>
       </div>
+      <div class="threat" data-el="threat" hidden><span class="threat-label" data-el="threatText"></span><i data-el="threatBar"></i></div>
       <div class="incoming" data-el="incoming" hidden></div>
       <div class="center-msg" data-el="center"></div>
       <div class="picker" data-el="picker" hidden></div>
@@ -91,22 +95,40 @@ export class Hud {
   }
 
   /** Lock-on reticle over the car the next rocket will chase (screen pixels, already unscaled). */
-  reticle(at, name, metres) {
+  reticle(at, name, metres, progress = 1) {
     const el = this.el.reticle;
-    if (!at) { el.hidden = true; this.reticleFor = ''; return; }
-    if (this.reticleFor !== name) { this.reticleFor = name; el.classList.remove('acquire'); void el.offsetWidth; el.classList.add('acquire'); }
+    if (!at) { el.hidden = true; this.reticleFor = ''; this.wasLocked = false; return; }
+    if (this.reticleFor !== name) { this.reticleFor = name; this.wasLocked = false; el.classList.remove('acquire'); void el.offsetWidth; el.classList.add('acquire'); }
+    const locked = progress >= 1;
+    // One flash of the whole reticle on the frame the lock goes solid.
+    if (locked && !this.wasLocked) { el.classList.remove('snap'); void el.offsetWidth; el.classList.add('snap'); }
+    this.wasLocked = locked;
     el.hidden = false;
-    const size = Math.max(54, Math.min(150, 3400 / Math.max(12, metres)));
+    el.classList.toggle('locked', locked);
+    el.classList.toggle('off', !!at.off);
+    const size = at.off ? 64 : Math.max(60, Math.min(150, 3400 / Math.max(12, metres)));
     el.style.transform = `translate(${at.x}px, ${at.y}px)`;
     el.style.setProperty('--size', size + 'px');
-    setText(this.el.reticleText, `${name} · ${Math.round(metres)} m`);
+    el.style.setProperty('--angle', (at.angle || 0) + 'rad');
+    // Progress ring fills as the lock builds; the brackets close in from wide to tight.
+    this.el.reticleArc.style.strokeDashoffset = String(295.3 * (1 - Math.min(1, progress)));
+    this.el.reticleBrackets.style.transform = `scale(${1.55 - 0.55 * Math.min(1, progress)})`;
+    setText(this.el.reticleText, locked ? `${t('locked')} · ${name} · ${Math.round(metres)} m` : `${t('locking')} ${Math.round(progress * 100)}% · ${name}`);
   }
 
   /** Rocket HUD: who the next rocket will chase, and whether one is chasing you. */
-  rocketStatus(lockName, incoming) {
+  rocketStatus(lockName, incoming, hunterName = '', threat = 0) {
     this.el.lock.hidden = true; // the reticle itself now carries the lock information
     this.el.incoming.hidden = !incoming;
     if (incoming) setText(this.el.incoming, '⚠ ' + t('incoming'));
+    // Someone is locking on to us: who, and how close their lock is.
+    const show = !!hunterName && !incoming;
+    this.el.threat.hidden = !show;
+    if (show) {
+      this.el.threat.classList.toggle('solid', threat >= 1);
+      setText(this.el.threatText, (threat >= 1 ? t('lockedOnYou') : t('lockingYou')) + ' · ' + hunterName);
+      this.el.threatBar.style.width = Math.round(Math.min(1, threat) * 100) + '%';
+    }
   }
 
   show() { this.root.hidden = false; }

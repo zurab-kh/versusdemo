@@ -3,10 +3,10 @@ import { C, S } from '@shared/protocol.js';
 import { getTrack } from '@shared/track/track.js';
 import { computeStats } from '@shared/progression/stats.js';
 import { Settings } from '../ui/Settings.js';
-import { GUNS } from '@shared/garage/loadout.js';
+import { CHASSIS, GUNS } from '@shared/garage/loadout.js';
 import { WEAPONS } from '@shared/combat/weapons.js';
 import { wrapAngle } from '@shared/math.js';
-import { createGameState, myCar } from './GameState.js';
+import { createGameState, myCar, myInfo } from './GameState.js';
 import { Input } from './Input.js';
 import { EventRouter } from './EventRouter.js';
 import { t } from './i18n.js';
@@ -52,6 +52,8 @@ export class Game {
     this.eyeNear = {};
     this.lastInput = 0;
     this.lastNitroWarn = 0;
+    this.lastLockBeep = 0;
+    this.lastThreatBeep = 0;
     this.acc = 0;
     this.last = performance.now();
     this.view = { x: 0, z: 0, h: 0, y: 0 };
@@ -206,6 +208,8 @@ export class Game {
       state.myId = me.id;
       Object.assign(state.me, { xp: me.xp, need: me.need, lvl: me.lvl, choices: me.ch, pending: me.pend, up: me.up, cdr: me.cdr, cdm: me.cdm, balance: me.bal, staked: !!me.bet, buff: me.bf || 'vulcan', buffTime: me.bt || 0, streak: me.st || 0, heat: me.ht || 0, overheated: !!me.oh, charge: me.cg || 0 });
       try { localStorage.setItem(BALANCE_KEY, String(me.bal)); } catch { /* ignore */ }
+      state.lock.id = me.lk ? me.lk[0] : 0; state.lock.progress = me.lk ? me.lk[1] : 0;
+      state.lockedBy.id = me.lb ? me.lb[0] : 0; state.lockedBy.progress = me.lb ? me.lb[1] : 0;
       // Stats follow both the race upgrades and the garage loadout the server confirmed.
       const info = state.roster.get(me.id);
       const loadout = info && info.ch ? { ch: info.ch, gun: info.gun, tu: info.tu } : undefined;
@@ -325,8 +329,10 @@ export class Game {
   updateCombatHud(car, racing) {
     const { state, hud } = this;
     const fx = this.renderer.effects;
-    state.lockId = 0;
-    if (racing && (state.me.up.rockets || 0) > 0 && state.me.cdr <= 0) state.lockId = this.findLock(car, WEAPONS.rocket.lockRange, WEAPONS.rocket.lockCone);
+    // The lock is the server's: it builds while the target is held in the pod's cone.
+    const armed = racing && (state.me.up.rockets || 0) > 0;
+    state.lockId = armed ? state.lock.id : 0;
+    const progress = state.lockId ? state.lock.progress : 0;
     if (this.touch) {
       this.touch.show(racing);
       // Handhelds have no trigger finger to spare: fire whenever someone is in the sights.
@@ -334,10 +340,17 @@ export class Game {
       if (racing) this.touch.setAvailable((state.me.up.rockets || 0) > 0 && state.me.cdr <= 0, (state.me.up.mines || 0) > 0 && state.me.cdm <= 0, !(this.prediction.active && this.prediction.body.nitroLock));
     }
     const lock = state.lockId ? state.roster.get(state.lockId) : null;
-    hud.rocketStatus(lock ? lock.name : '', racing && this.incoming);
+    const hunter = racing && state.lockedBy.id && state.lockedBy.progress > 0.25 ? state.roster.get(state.lockedBy.id) : null;
+    hud.rocketStatus(lock ? lock.name : '', racing && this.incoming, hunter ? hunter.name : '', state.lockedBy.progress);
     const target = lock ? state.cars.get(state.lockId) : null;
-    const at = target ? this.renderer.toScreen(target.x, 1.3 + (target.y || 0), target.z) : null;
-    hud.reticle(at ? { x: at.x / hud.scale(), y: at.y / hud.scale() } : null, lock ? lock.name : '', target ? Math.hypot(target.x - car.x, target.z - car.z) : 0);
+    // Reticle: on the target, or pinned to the screen edge with an arrow when it is off-screen.
+    // Edge markers keep clear of the timing tower (left) and the car cluster (right).
+    const edgeX = Math.min(innerWidth * 0.3, 300 * hud.scale());
+    const at = target && progress > 0.02 ? this.renderer.toScreenEdge(target.x, 1.3 + (target.y || 0), target.z, 90 * hud.scale(), edgeX) : null;
+    const s = hud.scale();
+    hud.reticle(at ? { x: at.x / s, y: at.y / s, off: at.off, angle: at.angle } : null, lock ? lock.name : '', target ? Math.hypot(target.x - car.x, target.z - car.z) : 0, progress);
+    this.renderer.lockArc.update(car, target, progress, CHASSIS[myInfo(state)?.ch]?.pod);
+    this.lockTones(progress, hunter ? state.lockedBy.progress : 0, racing);
     // Nitro lock-out: say so when the driver asks for boost that is not there.
     hud.nitroLocked = this.prediction.active && !!this.prediction.body.nitroLock;
     if (racing && hud.nitroLocked && (this.lastInput & INPUT.NITRO) && performance.now() - this.lastNitroWarn > 2500) {
@@ -353,6 +366,26 @@ export class Game {
     // Radial speed blur: a hint at full speed, strong while boosting.
     const speedRatio = car ? Math.hypot(car.vx, car.vz) / this.stats.maxSpeed : 0;
     this.renderer.setSpeedBlur(racing ? (surge ? 1 : Math.max(0, speedRatio - 0.7) * 1.1) : 0);
+  }
+
+  /**
+   * Lock-on sound: a beep that quickens as the lock builds, a held high tone once it is solid.
+   * Being locked by someone else gets its own lower, urgent warble.
+   */
+  lockTones(progress, threat, racing) {
+    const now = performance.now();
+    if (racing && progress > 0) {
+      const locked = progress >= 1;
+      const gap = locked ? 260 : 320 - progress * 230;
+      if (now - this.lastLockBeep > gap) {
+        this.lastLockBeep = now;
+        this.audio.tone(locked ? 1480 : 880 + progress * 400, locked ? 0.2 : 0.05, locked ? 0.07 : 0.05, 'square');
+      }
+    }
+    if (racing && threat > 0.25 && !this.incoming && now - this.lastThreatBeep > (threat >= 1 ? 380 : 700)) {
+      this.lastThreatBeep = now;
+      this.audio.tone(520, 0.09, 0.06, 'sawtooth', 420);
+    }
   }
 
   /** Mirrors the server's rocket targeting so the reticle shows what a launch will chase. */

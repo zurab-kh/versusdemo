@@ -16,7 +16,7 @@ const out = path.join(root, 'tests/artifacts');
 const PORT = 8094;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 /** scenario → [what to stage, seconds of effect time to advance before the picture] */
-const SCENARIOS = { vulcan: 0.035, scatter: 0.03, rail: 0.05, cannon: 0.06, impact: 0.05, rocket: 0.0, boom1: 0.16, boom2: 0.55, nitro: 0.05, reticle: 0, launch: 0.05, charge: 0, arc: 0, arcside: 0 };
+const SCENARIOS = { vulcan: 0.035, scatter: 0.03, rail: 0.05, cannon: 0.06, impact: 0.05, rocket: 0.0, boom1: 0.16, boom2: 0.55, nitro: 0.05, reticle: 0, launch: 0.05, charge: 0, arc: 0, arcside: 0, lockhalf: 0, lock: 0, lockfar: 0, threat: 0 };
 const wanted = process.argv.slice(2).length ? process.argv.slice(2) : Object.keys(SCENARIOS);
 
 await mkdir(out, { recursive: true });
@@ -105,6 +105,24 @@ try {
           r.camera.position.set(mx - f[1] * 55, 9, mz + f[0] * 55);
           r.camera.lookAt(mx, 4, mz);
         }
+      }
+      if (name.startsWith('lock')) {
+        // Park a rival ahead, hand the HUD a lock on it and let the game draw reticle and arc.
+        document.querySelector('#hud').style.opacity = '1';
+        const rival = [...s.cars.values()].find((c) => c.id !== s.myId);
+        const dist = name === 'lockfar' ? 62 : 38;
+        const [rx, rz] = at(dist - 9, name === 'lockfar' ? -4 : 3);
+        g.buffer.sampleCars = () => {}; // stop snapshots moving the parked car
+        Object.assign(rival, { x: rx, z: rz, h: heading, vx: 0, vz: 0, y: 0 });
+        const progress = name === 'lockhalf' ? 0.55 : 1;
+        Object.defineProperty(s, 'lock', { get: () => ({ id: rival.id, progress }), configurable: true });
+        Object.defineProperty(s.me, 'up', { get: () => ({ rockets: 2 }), set() {}, configurable: true });
+        Object.defineProperty(s.me, 'cdr', { get: () => 0, set() {}, configurable: true });
+      }
+      if (name === 'threat') {
+        document.querySelector('#hud').style.opacity = '1';
+        const rival = [...s.cars.values()].find((c) => c.id !== s.myId);
+        Object.defineProperty(s, 'lockedBy', { get: () => ({ id: rival.id, progress: 0.7 }), configurable: true });
       }
       if (name.startsWith('boom')) { const [x, z] = at(24, 2); fx.explosion(x, z, 1, 24); }
       for (let t = 0; t < advance; t += 1 / 120) fx.realUpdate(1 / 120, r.camera);

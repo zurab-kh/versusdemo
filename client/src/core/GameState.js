@@ -22,6 +22,9 @@ export function createGameState() {
     cars: new Map(),
     /** Car the next rocket would chase (0 = none), computed locally for the reticle. */
     lockId: 0,
+    /** The pod's lock as the server sees it, and the strongest lock anyone holds on us. */
+    lock: { id: 0, progress: 0 },
+    lockedBy: { id: 0, progress: 0 },
     rockets: [],
     mines: [],
     pads: 0,
