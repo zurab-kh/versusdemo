@@ -60,7 +60,7 @@ export function stepRocket(r, ax, ay, az, dt) {
     const dist = Math.hypot(wx, wy, wz) || 1;
     wx /= dist; wy /= dist; wz /= dist;
     // Cruise: hold at least 1.4 m until the last stretch so the rocket does not plough into the road.
-    if (dist > 14 && r.y < 1.4) wy = Math.max(wy, 0.12);
+    if (dist > 14 && r.y < ay + 0.4) wy = Math.max(wy, 0.12);
     const angle = Math.acos(clamp(dx * wx + dy * wy + dz * wz, -1, 1));
     const turn = R.turn * (dist < 35 ? 2.2 : 1) * dt;
     if (angle > 1e-4) {

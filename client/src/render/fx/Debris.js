@@ -3,6 +3,7 @@ import * as THREE from 'three';
 /** Tumbling wreck chunks and ground scorch decals left behind by explosions. */
 export class Debris {
   constructor(scene, scorchTexture) {
+    this.yo = 0; // ground height under the current effect
     const geometry = new THREE.BoxGeometry(0.34, 0.12, 0.24);
     const material = new THREE.MeshStandardMaterial({ color: 0x24242c, roughness: 0.6, metalness: 0.6, emissive: 0xff5a14, emissiveIntensity: 0 });
     this.chunks = Array.from({ length: 36 }, () => {
@@ -27,7 +28,8 @@ export class Debris {
     for (let i = 0; i < count; i++) {
       const c = this.chunks[this.chunkCursor = (this.chunkCursor + 1) % this.chunks.length];
       const a = Math.random() * 6.283, s = power * (0.35 + Math.random() * 0.65);
-      c.mesh.position.set(x, 1 + Math.random(), z);
+      c.mesh.position.set(x, this.yo + 1 + Math.random(), z);
+      c.floor = this.yo + 0.12;
       c.mesh.scale.setScalar(0.6 + Math.random() * 1.1);
       c.vx = Math.cos(a) * s; c.vz = Math.sin(a) * s; c.vy = 9 + Math.random() * 14;
       c.sx = (Math.random() - 0.5) * 18; c.sz = (Math.random() - 0.5) * 18;
@@ -38,7 +40,7 @@ export class Debris {
 
   scorch(x, z, size) {
     const s = this.scorches[this.scorchCursor = (this.scorchCursor + 1) % this.scorches.length];
-    s.mesh.position.set(x, 0.045, z);
+    s.mesh.position.set(x, this.yo + 0.045, z);
     s.mesh.rotation.y = Math.random() * 6.283;
     s.mesh.scale.set(size, 1, size);
     s.life = 14; s.mesh.visible = true;
@@ -51,7 +53,7 @@ export class Debris {
       c.vy -= 32 * dt;
       const p = c.mesh.position;
       p.x += c.vx * dt; p.y += c.vy * dt; p.z += c.vz * dt;
-      if (p.y < 0.12) { p.y = 0.12; c.vy *= -0.32; c.vx *= 0.6; c.vz *= 0.6; c.sx *= 0.5; c.sz *= 0.5; }
+      if (p.y < (c.floor ?? 0.12)) { p.y = c.floor ?? 0.12; c.vy *= -0.32; c.vx *= 0.6; c.vz *= 0.6; c.sx *= 0.5; c.sz *= 0.5; }
       c.mesh.rotation.x += c.sx * dt; c.mesh.rotation.z += c.sz * dt;
       c.mesh.material.emissiveIntensity = Math.max(0, c.mesh.material.emissiveIntensity - dt * 0.9);
       if (c.life <= 0) c.mesh.visible = false;

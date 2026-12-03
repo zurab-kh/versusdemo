@@ -51,15 +51,19 @@ export class CarViews {
       }
 
       const alive = (car.flags & CAR_FLAG.ALIVE) !== 0;
-      // Height: flight comes from the simulation, the climb up a ramp from where the car is.
-      const lift = alive ? Math.max(car.y || 0, this.rampLift(car, model)) : 0;
-      const climb = dt > 0 ? (lift - model.lift) / dt : 0;
-      if (model.lift > 0.5 && lift <= 0.02) this.land(car, car.id === state.myId);
-      model.lift = lift;
+      // Height: the road under the car (hills), the climb up a ramp from where the car is, and
+      // flight from the simulation (car.y is absolute).
+      const ground = this.track.heightAt(car.x, car.z);
+      const ramp = alive ? this.rampLift(car, model) : 0;
+      const lift = alive ? Math.max(car.y ?? ground, ground + ramp) : ground;
+      const air = lift - ground; // height above the road
+      const climb = dt > 0 && model.lift != null ? (lift - model.lift) / dt : 0;
+      if (model.up > 0.5 && air <= 0.05) this.land(car, car.id === state.myId);
+      model.lift = lift; model.up = air; model.ground = ground;
       model.root.position.set(car.x, lift, car.z);
       // Ground-hugging decals stay on the road while the body is in the air.
-      model.shadow.position.y = 0.035 - lift; model.glow.position.y = 0.05 - lift; model.beam.position.y = 0.07 - lift;
-      model.shadow.material.opacity = 0.5 / (1 + lift * 0.5);
+      model.shadow.position.y = 0.035 - air; model.glow.position.y = 0.05 - air; model.beam.position.y = 0.07 - air;
+      model.shadow.material.opacity = 0.5 / (1 + air * 0.5);
       model.root.rotation.y = -car.h;
       if (!alive) { this.showWreck(model, car); continue; }
       if (model.wrecked) this.restore(model);
@@ -122,9 +126,20 @@ export class CarViews {
         model.flash.material.rotation = Math.random() * 6.283;
       }
 
-      const boosting = (car.flags & CAR_FLAG.NITRO) !== 0;
+      const boosting = (car.flags & CAR_FLAG.NITRO) !== 0 || (this.effects.forceNitro && car.id === state.myId);
       model.jets.visible = boosting;
-      if (boosting) for (const card of model.jets.children) card.scale.set(-(4.4 + Math.random() * 1.8), 1.3 + Math.random() * 0.5, 1);
+      if (boosting) {
+        // Afterburners blow straight back out of each tailpipe, wherever the body is pitched.
+        model.root.updateMatrixWorld();
+        const jet = this.muzzle, back = this.back || (this.back = new THREE.Vector3());
+        back.set(-1, -0.04, 0).transformDirection(model.body.matrixWorld);
+        model.boostT = (model.boostT || 0) + dt;
+        const surge = 1 + Math.max(0, 0.5 - model.boostT) * 1.1; // longer flames as it kicks in
+        for (const nozzle of model.jets.children) {
+          nozzle.getWorldPosition(jet);
+          this.effects.nitroJets.add(jet.x, jet.y, jet.z, back.x, back.y, back.z, (1.9 + Math.random() * 0.7) * surge, 0.24, 0.8);
+        }
+      } else model.boostT = 0;
       const tail = model.tail + 0.2, bx = car.x - fx * tail, bz = car.z - fz * tail;
       if (boosting && !model.boosting) this.effects.nitroKick(bx, bz);
       model.boosting = boosting;
@@ -140,8 +155,8 @@ export class CarViews {
       // Light ribbons only while boosting: six cars dragging tail-light streaks all lap is noise.
       const strength = boosting ? 0.45 : 0;
       const [r, g, b] = boosting ? [0.3, 0.75, 1] : [1, 0.1, 0.16];
-      model.trails[0].update(bx - fz * 0.8, bz + fx * 0.8, 0.8, r, g, b, strength);
-      model.trails[1].update(bx + fz * 0.8, bz - fx * 0.8, 0.8, r, g, b, strength);
+      model.trails[0].update(bx - fz * 0.8, bz + fx * 0.8, model.lift + 0.8, r, g, b, strength);
+      model.trails[1].update(bx + fz * 0.8, bz - fx * 0.8, model.lift + 0.8, r, g, b, strength);
 
       car.hpRatio = car.hp / info.maxHp;
       this.emit(car, boosting, forward, slip, fx, fz, bx, bz);
@@ -164,6 +179,7 @@ export class CarViews {
 
   /** Touchdown: dust from all four corners and a thump for the driver. */
   land(car, mine) {
+    this.effects.at(car.x, car.z);
     const { smoke, sparks } = this.effects;
     for (let i = 0; i < 10; i++) smoke.spawn(car.x + (Math.random() - 0.5) * 4, 0.4, car.z + (Math.random() - 0.5) * 4, (Math.random() - 0.5) * 8, 1 + Math.random() * 2, (Math.random() - 0.5) * 8, 0.8, 2.2, 0.5, 0.48, 0.45, 1.2, -0.6, 1.5, (Math.random() - 0.5) * 2);
     sparks.burst(car.x, 0.3, car.z, 14, 16, 0.3, 1.6, 1, 0.8, 0.45);
@@ -191,6 +207,7 @@ export class CarViews {
   }
 
   emit(car, boosting, forward, slip, fx, fz, bx, bz) {
+    this.effects.at(car.x, car.z);
     const { sparks, smoke } = this.effects;
     if (boosting) {
       for (const side of [0.55, -0.55]) {

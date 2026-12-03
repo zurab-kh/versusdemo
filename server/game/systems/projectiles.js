@@ -28,13 +28,14 @@ export function projectileSystem(world, dt) {
     // Locked rockets lead their target; a free-fired one (or one whose target died) follows the road.
     const target = world.cars.get(r.target);
     if (target && target.alive) leadPoint(r, target, aim);
-    else { const ahead = world.track.pointAt(r.ti + 40); aim.x = ahead.x; aim.y = 1.4; aim.z = ahead.z; }
+    else { const ahead = world.track.pointAt(r.ti + 40); aim.x = ahead.x; aim.y = 1.4 + world.track.elev[world.track.wrap(r.ti + 40)]; aim.z = ahead.z; }
     stepRocket(r, aim.x, aim.y, aim.z, dt);
 
     world.track.nearest(r.x, r.z, r.ti, near);
     r.ti = near.index;
     // Barriers only stop a rocket flying low; a climbing one sails over them.
-    let detonate = r.life <= 0 || r.y <= 0.25 || (r.y < 1.6 && Math.abs(near.lateral) > world.track.hw[near.index] + 0.5);
+    const ground = world.track.elev[near.index];
+    let detonate = r.life <= 0 || r.y <= ground + 0.25 || (r.y < ground + 1.6 && Math.abs(near.lateral) > world.track.hw[near.index] + 0.5);
     if (!detonate) {
       for (const car of world.cars.values()) {
         if (car.id === r.owner || !car.alive) continue;

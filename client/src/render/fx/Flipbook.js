@@ -39,6 +39,7 @@ export class Flipbook {
    */
   constructor(scene, texture, cols, rows, { mode = 'add', gain = 1, capacity = 64, order = 4 } = {}) {
     this.enabled = !!texture;
+    this.yo = 0; // ground height under the current effect
     this.cols = cols; this.rows = rows; this.frames = cols * rows;
     this.capacity = capacity;
     this.items = Array.from({ length: capacity }, () => ({ life: 0 }));
@@ -76,7 +77,7 @@ export class Flipbook {
     if (!this.enabled) return;
     const item = this.items[this.cursor = (this.cursor + 1) % this.capacity];
     Object.assign(item, {
-      axis: false, x: o.x, y: o.y, z: o.z, size: o.size, grow: o.grow || 0, rot: o.rot ?? Math.random() * 6.283, spin: o.spin || 0,
+      axis: false, x: o.x, y: o.y + this.yo, z: o.z, size: o.size, grow: o.grow || 0, rot: o.rot ?? Math.random() * 6.283, spin: o.spin || 0,
       vx: o.vx || 0, vy: o.vy || 0, vz: o.vz || 0, r: o.r ?? 1, g: o.g ?? 1, b: o.b ?? 1, a: o.a ?? 1,
       life: o.life, max: o.life, frame: o.frame ?? -1, delay: o.delay || 0, fade: o.fade ?? 0.25,
     });
@@ -90,7 +91,7 @@ export class Flipbook {
     if (!this.enabled) return;
     const item = this.items[this.cursor = (this.cursor + 1) % this.capacity];
     Object.assign(item, {
-      axis: true, x: o.x, y: o.y, z: o.z, dx: o.dx, dy: o.dy || 0, dz: o.dz, length: o.length, size: o.width, grow: 0,
+      axis: true, x: o.x, y: o.y + this.yo, z: o.z, dx: o.dx, dy: o.dy || 0, dz: o.dz, length: o.length, size: o.width, grow: 0,
       r: o.r ?? 1, g: o.g ?? 1, b: o.b ?? 1, a: o.a ?? 1, life: o.life, max: o.life, frame: o.frame ?? Math.floor(Math.random() * this.frames),
       flip: !!o.flip, tile: o.tile || 1, delay: 0, fade: o.fade ?? 0.5, vx: 0, vy: 0, vz: 0, spin: 0,
     });

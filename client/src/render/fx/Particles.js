@@ -46,6 +46,9 @@ export class Particles {
     this.pos = f(3); this.col = f(4); this.size = f(1); this.rot = f(1);
     this.vel = f(3); this.life = f(1); this.maxLife = f(1); this.baseSize = f(1);
     this.drag = f(1); this.gravity = f(1); this.rgb = f(3); this.grow = f(1); this.spin = f(1);
+    /** Ground height under the current effect (set by Effects.at); each particle keeps its own floor. */
+    this.yo = 0;
+    this.floor = f(1);
     this.smoke = mode === 'smoke';
 
     const g = new THREE.BufferGeometry();
@@ -71,7 +74,9 @@ export class Particles {
   spawn(x, y, z, vx, vy, vz, life, size, r, g, b, drag = 1, gravity = 0, grow = 0, spin = 0) {
     const i = this.cursor;
     this.cursor = (i + 1) % this.capacity;
-    this.pos[i * 3] = x; this.pos[i * 3 + 1] = y; this.pos[i * 3 + 2] = z;
+    this.awake = true;
+    this.pos[i * 3] = x; this.pos[i * 3 + 1] = y + this.yo; this.pos[i * 3 + 2] = z;
+    this.floor[i] = this.yo + 0.05;
     this.vel[i * 3] = vx; this.vel[i * 3 + 1] = vy; this.vel[i * 3 + 2] = vz;
     this.life[i] = this.maxLife[i] = life;
     this.baseSize[i] = size;
@@ -89,22 +94,28 @@ export class Particles {
   }
 
   update(dt) {
+    // Nothing alive and nothing spawned since the last empty frame: skip the loop and the upload.
+    if (!this.awake) return;
     const { pos, vel, col, size, rot, life, maxLife, baseSize, rgb, drag, gravity, grow, spin, smoke } = this;
+    let alive = 0;
     for (let i = 0; i < this.capacity; i++) {
       if (life[i] <= 0) { if (size[i] !== 0) size[i] = 0; continue; }
+      alive++;
       life[i] -= dt;
       const k = Math.max(0, life[i] / maxLife[i]);
       const damp = Math.exp(-drag[i] * dt);
       vel[i * 3] *= damp; vel[i * 3 + 2] *= damp;
       vel[i * 3 + 1] = vel[i * 3 + 1] * damp - gravity[i] * dt;
       pos[i * 3] += vel[i * 3] * dt; pos[i * 3 + 1] += vel[i * 3 + 1] * dt; pos[i * 3 + 2] += vel[i * 3 + 2] * dt;
-      if (pos[i * 3 + 1] < 0.05) { pos[i * 3 + 1] = 0.05; vel[i * 3 + 1] *= -0.35; }
+      if (pos[i * 3 + 1] < this.floor[i]) { pos[i * 3 + 1] = this.floor[i]; vel[i * 3 + 1] *= -0.35; }
       col[i * 4] = rgb[i * 3]; col[i * 4 + 1] = rgb[i * 3 + 1]; col[i * 4 + 2] = rgb[i * 3 + 2];
       // Smoke eases in and lingers; everything else just burns out.
       col[i * 4 + 3] = smoke ? Math.min(1, (1 - k) * 8) * k : k;
       size[i] = grow[i] ? baseSize[i] * (1 + grow[i] * (1 - k)) : baseSize[i] * (0.4 + 0.6 * k);
       rot[i] += spin[i] * dt;
     }
+    if (!alive) this.awake = false;
+    this.points.visible = alive > 0;
     const a = this.points.geometry.attributes;
     a.position.needsUpdate = a.aColor.needsUpdate = a.aSize.needsUpdate = a.aRot.needsUpdate = true;
   }

@@ -26,21 +26,22 @@ export class SkidMarks {
   /** The wheel `key` is sliding at (x, z). */
   mark(key, x, z) {
     const last = this.wheels.get(key);
-    if (!last) { this.wheels.set(key, { x, z }); return; }
+    if (!last) { this.wheels.set(key, { x, z, y: this.yo || 0 }); return; }
     const dx = x - last.x, dz = z - last.z, len = Math.hypot(dx, dz);
     if (len < MIN_STEP) return;
     if (len < MAX_STEP) {
       const nx = (-dz / len) * WIDTH, nz = (dx / len) * WIDTH, p = this.positions, o = this.cursor * 12;
-      p[o] = last.x + nx; p[o + 1] = 0.035; p[o + 2] = last.z + nz;
-      p[o + 3] = last.x - nx; p[o + 4] = 0.035; p[o + 5] = last.z - nz;
-      p[o + 6] = x + nx; p[o + 7] = 0.035; p[o + 8] = z + nz;
-      p[o + 9] = x - nx; p[o + 10] = 0.035; p[o + 11] = z - nz;
+      const y0 = last.y + 0.035, y1 = (this.yo || 0) + 0.035;
+      p[o] = last.x + nx; p[o + 1] = y0; p[o + 2] = last.z + nz;
+      p[o + 3] = last.x - nx; p[o + 4] = y0; p[o + 5] = last.z - nz;
+      p[o + 6] = x + nx; p[o + 7] = y1; p[o + 8] = z + nz;
+      p[o + 9] = x - nx; p[o + 10] = y1; p[o + 11] = z - nz;
       this.cursor = (this.cursor + 1) % CAPACITY;
       this.used = Math.min(CAPACITY, this.used + 1);
       this.geometry.setDrawRange(0, this.used * 6);
       this.geometry.attributes.position.needsUpdate = true;
     }
-    last.x = x; last.z = z;
+    last.x = x; last.z = z; last.y = this.yo || 0;
   }
 
   /** The wheel regained grip (or the car died): the next mark starts a new streak. */

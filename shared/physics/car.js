@@ -28,8 +28,9 @@ export function stepCar(body, input, stats, dt, track) {
   let vf = body.vx * fx + body.vz * fz;
   let vr = -body.vx * fz + body.vz * fx;
 
-  // Off a ramp the car is a projectile: no drive, no brakes, barely any steering.
-  const air = body.y > 0;
+  // Off a ramp or a crest the car is a projectile: no drive, no brakes, barely any steering.
+  const groundBefore = track.groundY(body.ti, (body.x - track.px[body.ti]) * track.tx[body.ti] + (body.z - track.pz[body.ti]) * track.tz[body.ti]);
+  const air = body.y > groundBefore + 0.05;
   const throttle = air ? 0 : input.th;
 
   const wantsNitro = (input.f & INPUT.NITRO) !== 0 && input.th > 0 && !air;
@@ -55,6 +56,12 @@ export function stepCar(body, input, stats, dt, track) {
     vf -= vf * (air ? 0.04 : 0.35) * dt;
   }
   if (vf > top && !air) vf -= (vf - top) * 2.2 * dt;
+  // Hills: gravity along the slope speeds the car up downhill and slows it uphill.
+  if (!air) {
+    const i = body.ti, j = track.wrap(i + 1), slope = (track.elev[j] - track.elev[i]) / track.spacing;
+    const along = fx * track.tx[i] + fz * track.tz[i]; // +1 driving with the lap, −1 against it
+    vf -= RAMP.gravity * 0.55 * slope * along * dt;
+  }
 
   const handbrake = (input.f & INPUT.HANDBRAKE) !== 0 && !air;
   if (handbrake) vf -= vf * 0.5 * dt;
@@ -92,13 +99,20 @@ export function stepCar(body, input, stats, dt, track) {
   body.ti = near.index;
   if (!air && track.onBoost(near.index, near.lateral)) body.pad = 1.3;
   // Jump ramps: leave the lip with enough pace and the car flies; gravity brings it back.
+  const ground = track.groundY(near.index, (body.x - track.px[near.index]) * track.tx[near.index] + (body.z - track.pz[near.index]) * track.tz[near.index]);
   if (air) {
     body.vy -= RAMP.gravity * dt;
     body.y += body.vy * dt;
-    if (body.y <= 0) { body.y = 0; body.vy = 0; }
+    if (body.y <= ground) { body.y = ground; body.vy = 0; }
   } else if (vf > RAMP.minSpeed && track.onRamp(near.index)) {
-    body.y = RAMP.height;
+    body.y = ground + RAMP.height;
     body.vy = Math.min(15, 4 + vf * 0.2);
+  } else {
+    // On the road: follow the surface, unless it falls away faster than gravity can pull the
+    // car down after it. Then the car keeps its upward speed and flies: crests become jumps.
+    const follow = (ground - body.y) / dt, free = body.vy - RAMP.gravity * dt;
+    if (follow < free - 1.5) { body.vy = free; body.y += free * dt; }
+    else { body.vy = follow; body.y = ground; }
   }
   const limit = track.hw[near.index] - WALL_MARGIN;
   if (Math.abs(near.lateral) > limit) {

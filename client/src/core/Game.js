@@ -417,22 +417,26 @@ export class Game {
       // Photo mode for art review and screenshots: park the camera on the racing line.
       const at = this.track.pointAt(this.photo.index, this.photo.lateral || 0);
       chase.snap = true;
+      chase.setGround(this.track.elev[this.track.wrap(this.photo.index)], dt);
       chase.follow(at.x, at.z, at.h + (this.photo.yaw || 0), this.photo.zoom ?? 0.4, false, 0, dt);
       this.events.setFocus(at.x, at.z);
       return;
     }
     if (!state.connected || !car) {
       const start = this.track.pointAt(0);
+      chase.setGround(this.track.elev[0], dt);
       chase.orbit(start.x, start.z, 60, 22, 0.12, dt);
       this.events.setFocus(start.x, start.z);
       return;
     }
     this.events.setFocus(car.x, car.z);
     const alive = (car.flags & CAR_FLAG.ALIVE) !== 0;
+    chase.setGround(car.y ?? this.track.heightAt(car.x, car.z), dt);
     if (state.phase === PHASE.LOBBY) chase.orbit(car.x, car.z, 26, 9, 0.18, dt);
     else if (state.phase === PHASE.COUNTDOWN) chase.flyIn(car.x, car.z, car.h, 1 - Math.min(1, state.timer / 4), dt);
     else if (state.phase === PHASE.RESULTS) {
       const winner = state.cars.get(state.results?.winner) || car;
+      chase.setGround(winner.y ?? this.track.heightAt(winner.x, winner.z), dt);
       chase.orbit(winner.x, winner.z, 15, 6, 0.4, dt);
     } else if (!alive) chase.orbit(car.x, car.z, 18, 8, 0.5, dt);
     else {

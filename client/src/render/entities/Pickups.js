@@ -11,7 +11,7 @@ export class Pickups {
     this.items = track.pickups.map((index) => {
       const p = track.pointAt(index);
       const group = new THREE.Group();
-      group.position.set(p.x, 0, p.z);
+      group.position.set(p.x, track.elev ? track.elev[track.wrap(index)] : 0, p.z);
       const ring = new THREE.Mesh(new THREE.RingGeometry(2.7, 3.2, 36).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x7cff5b, transparent: true, opacity: 0.8, side: THREE.DoubleSide }));
       ring.position.y = 0.06;
       const glow = new THREE.Mesh(new THREE.PlaneGeometry(10, 10).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: glowMap, color: 0x7cff5b, transparent: true, opacity: 0.4, blending: THREE.AdditiveBlending, depthWrite: false }));

@@ -43,7 +43,7 @@ export class Projectiles {
     group.userData.body = body;
     // Nozzle glow: small and white-hot; the flame itself is the painted plume in Effects.
     const flare = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.glow, color: new THREE.Color(6, 3.6, 1.6), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true }));
-    flare.position.x = -0.78; flare.scale.setScalar(1.5);
+    flare.position.x = -0.78; flare.scale.setScalar(1.1);
     group.add(flare);
     return group;
   }
@@ -97,7 +97,7 @@ export class Projectiles {
       let mine = this.mines.get(m[0]);
       if (!mine) {
         mine = this.makeMine();
-        mine.position.set(m[1], 0, m[2]);
+        mine.position.set(m[1], this.track ? this.track.heightAt(m[1], m[2]) : 0, m[2]);
         this.mines.set(m[0], mine);
         this.scene.add(mine);
       }

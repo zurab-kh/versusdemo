@@ -15,6 +15,15 @@ export class ChaseCamera {
     this.snap = true;
     this.orbitAngle = 0;
     this.roll = 0;
+    /** Height of the subject (the road or the car in the air), and a smoothed copy for the lens. */
+    this.ty = 0;
+    this.y = 0;
+  }
+
+  /** The subject's height this frame: the camera rises and falls with the hills (and jumps). */
+  setGround(y, dt = 0) {
+    this.ty = y;
+    this.y = this.snap || !dt ? y : lerp(this.y, y, 1 - Math.exp(-6 * dt));
   }
 
   /** Follow a car. speedRatio: 0..1.3, boosting widens the FOV further. */
@@ -27,9 +36,9 @@ export class ChaseCamera {
     const dist = 9 + speedRatio * 2.8, height = 3.9 + speedRatio * 0.6;
     const tx = x - Math.cos(this.heading) * dist, tz = z - Math.sin(this.heading) * dist;
     const k = this.snap ? 1 : 1 - Math.exp(-14 * dt);
-    this.pos.x = lerp(this.pos.x, tx, k); this.pos.z = lerp(this.pos.z, tz, k); this.pos.y = lerp(this.pos.y, height, k);
+    this.pos.x = lerp(this.pos.x, tx, k); this.pos.z = lerp(this.pos.z, tz, k); this.pos.y = lerp(this.pos.y, this.y + height, k);
     this.keepInside();
-    this.look.set(x + Math.cos(h) * 7, 1.4, z + Math.sin(h) * 7);
+    this.look.set(x + Math.cos(h) * 7, this.ty + 1.4, z + Math.sin(h) * 7);
     this.apply(62 + speedRatio * 13 + (boosting ? 7 : 0), shake, dt);
     this.snap = false;
   }
@@ -51,7 +60,7 @@ export class ChaseCamera {
     const limit = track.hw[near.index] - 0.8;
     // Only when the car itself is on that stretch: never drag the camera across the map.
     if (Math.hypot(this.carX - track.px[near.index], this.carZ - track.pz[near.index]) > 40) return;
-    if (pos.y < 6 && Math.abs(near.lateral) > limit) {
+    if (pos.y < this.y + 6 && Math.abs(near.lateral) > limit) {
       const push = (Math.abs(near.lateral) - limit) * Math.sign(near.lateral);
       pos.x -= near.nx * push; pos.z -= near.nz * push;
     }
@@ -67,8 +76,8 @@ export class ChaseCamera {
     const k = this.snap ? 1 : 1 - Math.exp(-6 * dt);
     this.pos.x = lerp(this.pos.x, x + Math.cos(angle) * dist, k);
     this.pos.z = lerp(this.pos.z, z + Math.sin(angle) * dist, k);
-    this.pos.y = lerp(this.pos.y, height, k);
-    this.look.set(x + Math.cos(h) * 7 * e, 1.4, z + Math.sin(h) * 7 * e);
+    this.pos.y = lerp(this.pos.y, this.y + height, k);
+    this.look.set(x + Math.cos(h) * 7 * e, this.ty + 1.4, z + Math.sin(h) * 7 * e);
     this.heading = h;
     this.roll = 0;
     this.apply(56 + e * 6, 0, dt);
@@ -80,8 +89,8 @@ export class ChaseCamera {
     this.orbitAngle += speed * dt;
     const tx = x + Math.cos(this.orbitAngle) * radius, tz = z + Math.sin(this.orbitAngle) * radius;
     const k = 1 - Math.exp(-2.5 * dt);
-    this.pos.x = lerp(this.pos.x, tx, k); this.pos.z = lerp(this.pos.z, tz, k); this.pos.y = lerp(this.pos.y, height, k);
-    this.look.lerp(new THREE.Vector3(x, 1, z), k);
+    this.pos.x = lerp(this.pos.x, tx, k); this.pos.z = lerp(this.pos.z, tz, k); this.pos.y = lerp(this.pos.y, this.y + height, k);
+    this.look.lerp(new THREE.Vector3(x, this.ty + 1, z), k);
     this.roll = 0;
     this.apply(52, 0, dt);
     this.snap = true;

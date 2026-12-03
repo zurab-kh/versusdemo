@@ -6,7 +6,8 @@
 export const PRESETS = [
   { id: 'low', pixelRatio: 0.75, msaa: 0, bloom: false, vignette: true, shadows: 0 },
   { id: 'medium', pixelRatio: 1, msaa: 2, bloom: true, vignette: true, shadows: 1024 },
-  { id: 'high', pixelRatio: 1.5, msaa: 4, bloom: true, vignette: true, shadows: 2048, ao: true },
+  // High is the desktop default: crisp, but without ambient occlusion (the single most expensive pass).
+  { id: 'high', pixelRatio: 1.35, msaa: 2, bloom: true, vignette: true, shadows: 2048 },
   { id: 'ultra', pixelRatio: 2, supersample: 1.5, msaa: 4, bloom: true, vignette: true, shadows: 4096, ao: true },
 ];
 const KEY = 'wreckline.quality';
@@ -40,9 +41,13 @@ export class Quality {
   /** Player shortcut: low → medium → high → ultra → low. */
   cycle() { this.set((this.index + 1) % PRESETS.length, true); return this.preset.id; }
 
-  /** Feed every frame's duration; drops one preset after a sustained run of slow frames. */
-  sample(dt) {
-    if (this.locked || this.index === 0) return;
+  /**
+   * Feed every frame's duration. The renderer first trades resolution for speed on its own
+   * (dynamic resolution); only when that is already at its floor (`floored`) does a sustained
+   * run of slow frames drop a whole preset.
+   */
+  sample(dt, floored = true) {
+    if (this.locked || this.index === 0 || !floored) { this.slow = 0; return; }
     this.slow = dt > SLOW_FRAME ? this.slow + 1 : Math.max(0, this.slow - 2);
     if (this.slow >= WINDOW) this.set(this.index - 1, false);
   }

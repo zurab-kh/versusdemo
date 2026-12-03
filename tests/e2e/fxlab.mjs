@@ -16,7 +16,7 @@ const out = path.join(root, 'tests/artifacts');
 const PORT = 8094;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 /** scenario → [what to stage, seconds of effect time to advance before the picture] */
-const SCENARIOS = { vulcan: 0.035, scatter: 0.03, rail: 0.05, cannon: 0.06, impact: 0.05, rocket: 0.0, boom1: 0.16, boom2: 0.55, nitro: 0.05, reticle: 0, launch: 0.05, charge: 0, arc: 0, arcside: 0, lockhalf: 0, lock: 0, lockfar: 0, threat: 0 };
+const SCENARIOS = { vulcan: 0.035, scatter: 0.03, rail: 0.05, cannon: 0.06, impact: 0.05, rocket: 0.0, boom1: 0.16, boom2: 0.55, nitro: 0.6, reticle: 0, launch: 0.05, charge: 0, arc: 0, arcside: 0, lockhalf: 0, lock: 0, lockfar: 0, threat: 0 };
 const wanted = process.argv.slice(2).length ? process.argv.slice(2) : Object.keys(SCENARIOS);
 
 await mkdir(out, { recursive: true });
@@ -51,12 +51,14 @@ try {
       if (name === 'rail') fx.shot(...at(2.4), ...at(70, 1), tracer, true, true, 'rail');
       if (name === 'cannon') fx.shot(...at(2.4), ...at(34, -1), tracer, true, true, 'cannon');
       if (name === 'impact') { const [x, z] = at(16, 2); fx.impact(x, 1.1, z, -f[0], -f[1]); }
+      fx.forceNitro = name === 'nitro'; fx.holdFlames = name === 'rocket';
       if (name === 'nitro') { const [x, z] = at(-2.5); fx.nitroKick(x, z); }
       if (name === 'rocket') {
         const rocket = r.projectiles.makeRocket(), [x, z] = at(24, -3);
         rocket.position.set(x, 1.3, z); rocket.rotation.y = -me.h; r.scene.add(rocket); g.labRocket = rocket;
         let [px, pz] = at(4, -3);
         for (let i = 0; i < 40; i++) { const [tx, tz] = at(24 - (40 - i) * 0.5, -3); fx.rocketTrail(tx, 1.3, tz, heading, px, pz); px = tx; pz = tz; fx.realUpdate(1 / 30, r.camera); }
+        fx.motors.begin(1); fx.rocketTrail(x, 1.3, z, heading, 0, x - f[0], 1.3, z - f[1]); fx.motors.end();
       }
       if (name === 'reticle') {
         document.querySelector('#hud').style.opacity = '1';

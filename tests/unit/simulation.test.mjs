@@ -150,16 +150,19 @@ test('a car that hits a ramp at speed flies and lands again', () => {
   const body = createCarBody();
   Object.assign(body, start, { ti: track.wrap(lip - 40) });
   body.vx = Math.cos(start.h) * 45; body.vz = Math.sin(start.h) * 45;
+  body.y = track.heightAt(body.x, body.z);
   let peak = 0, airborne = 0, landedAt = -1;
   for (let i = 0; i < 240; i++) {
     stepCar(body, { th: 1, st: 0, f: 0 }, stats, DT, track);
-    peak = Math.max(peak, body.y);
-    if (body.y > 0) airborne++;
+    // Height above the road under the car: the circuit has hills now.
+    const up = body.y - track.heightAt(body.x, body.z);
+    peak = Math.max(peak, up);
+    if (up > 0.05) airborne++;
     else if (airborne && landedAt < 0) landedAt = i;
   }
   assert.ok(peak > 2 && peak < 8, 'peak height ' + peak);
   assert.ok(airborne > 30 && airborne < 90, 'air time in ticks ' + airborne);
-  assert.ok(landedAt > 0 && body.y === 0, 'back on the ground');
+  assert.ok(landedAt > 0, 'back on the ground');
   const near = track.nearest(body.x, body.z, -1, {});
   assert.ok(Math.abs(near.lateral) <= track.hw[near.index], 'still inside the barriers');
 });
@@ -220,4 +223,23 @@ test('a rocket climbs out of the roof pod, then dives onto its target', async ()
   }
   assert.ok(peak > 3, 'it climbs first (peak ' + peak.toFixed(1) + ' m)');
   assert.ok(target.hp < hp, 'and then hits the target');
+});
+
+test('the highland circuit has hills, and its crests throw a fast car into the air', () => {
+  const track = getTrack(), stats = computeStats({});
+  assert.equal(track.kind, 'nature');
+  assert.ok(Math.max(...track.elev) - Math.min(...track.elev) > 20, 'real elevation change');
+  const body = createCarBody();
+  Object.assign(body, track.pointAt(0, 0), { ti: 0, y: track.elev[0] });
+  let flights = 0, inAir = false;
+  for (let i = 0; i < 60 * 120; i++) {
+    const speed = Math.hypot(body.vx, body.vz), ahead = track.pointAt(body.ti + 6 + Math.floor(speed * 0.3));
+    let diff = Math.atan2(ahead.z - body.z, ahead.x - body.x) - body.h; diff = Math.atan2(Math.sin(diff), Math.cos(diff));
+    stepCar(body, { th: 1, st: Math.max(-1, Math.min(1, diff * 2.4)), f: 0 }, stats, DT, track);
+    const up = body.y - track.heightAt(body.x, body.z);
+    assert.ok(up > -0.05, 'never below the road');
+    if (up > 0.3 && !inAir) { inAir = true; flights++; } else if (up < 0.05) inAir = false;
+    if (i > 600 && body.ti < 5) break;
+  }
+  assert.ok(flights >= 5, 'jumps and crests along the lap: ' + flights);
 });

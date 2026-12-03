@@ -15,7 +15,7 @@ function beside(track, index, side, lateral, scale, yawOffset = 0, y = 0) {
   const nx = -track.tz[i] * side, nz = track.tx[i] * side;
   const heading = Math.atan2(track.tz[i], track.tx[i]);
   return new THREE.Matrix4().compose(
-    new THREE.Vector3(track.px[i] + nx * lateral, y, track.pz[i] + nz * lateral),
+    new THREE.Vector3(track.px[i] + nx * lateral, y + (track.elev ? track.elev[i] : 0), track.pz[i] + nz * lateral),
     new THREE.Quaternion().setFromAxisAngle(UP, -heading + yawOffset),
     new THREE.Vector3(scale, scale, scale),
   );
@@ -142,7 +142,7 @@ export function buildScenery(scene, track, assets, world) {
     const i = track.wrap(index), heading = Math.atan2(track.tz[i], track.tx[i]);
     const nx = -track.tz[i] * side, nz = track.tx[i] * side, lateral = track.hw[i] + 13;
     const group = new THREE.Group();
-    group.position.set(track.px[i] + nx * lateral, 0, track.pz[i] + nz * lateral);
+    group.position.set(track.px[i] + nx * lateral, track.elev[i], track.pz[i] + nz * lateral);
     // Face back down the track, angled in toward the road.
     group.rotation.y = -heading - Math.PI / 2 + side * 0.45;
     const panel = new THREE.Mesh(new THREE.PlaneGeometry(26, 14.5), new THREE.MeshBasicMaterial({ map, color: 0xc8c8c8, side: THREE.DoubleSide }));
@@ -216,12 +216,12 @@ export function buildScenery(scene, track, assets, world) {
   };
   if (world) {
     const cx = world.center.x;
-    for (let i = 0; i < 7; i++) float('boat', cx - 620 + i * 190 + rand() * 80, -1.2, world.shoreZ + 45 + rand() * 120, 16 + rand() * 8, rand() * 6.28, 0.5, 0.05);
-    const perch = world.islands[4];
+    if (world.shoreZ != null) for (let i = 0; i < 7; i++) float('boat', cx - 620 + i * 190 + rand() * 80, -1.2, world.shoreZ + 45 + rand() * 120, 16 + rand() * 8, rand() * 6.28, 0.5, 0.05);
+    const perch = world.islands?.[4];
     if (perch) float('lighthouse', perch.x, perch.height - 4, perch.z, 70, 0, 0, 0);
     for (let i = 0; i < 7; i++) {
       const a = (i / 7) * 6.28 + rand();
-      float('balloon', cx + Math.cos(a) * (260 + rand() * 420), 95 + rand() * 110, world.center.z + Math.sin(a) * (220 + rand() * 300), 46 + rand() * 20, rand() * 6.28, 5, 0.03);
+      float('balloon', cx + Math.cos(a) * (260 + rand() * 420), 95 + rand() * 110 + (world.groundAt ? world.groundAt(cx, world.center.z) : 0), world.center.z + Math.sin(a) * (220 + rand() * 300), 46 + rand() * 20, rand() * 6.28, 5, 0.03);
     }
   }
 

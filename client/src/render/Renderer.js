@@ -92,12 +92,14 @@ export class Renderer {
     this.flare = new SunFlare(this.scene, this.world);
     this.road = buildTrackMesh(this.scene, track, assets);
     this.scenery = buildScenery(this.scene, track, assets, this.world);
-    this.nightlife = buildNightlife(this.scene, track, assets, this.world);
+    // City lights (rooftop neon, searchlights, fireworks) belong to the city circuit only.
+    this.nightlife = track.kind === 'nature' ? { update() {} } : buildNightlife(this.scene, track, assets, this.world);
     buildTerrain(this.scene, track, assets, this.world);
-    this.effects = new Effects(this.scene, assets);
+    this.effects = new Effects(this.scene, assets, track);
     this.cars = new CarViews(this.scene, this.effects, assets, track);
     this.projectiles = new Projectiles(this.scene, this.effects, assets);
     this.projectiles.onLaunch = (owner) => this.cars.launched(owner);
+    this.projectiles.track = track;
     this.reticle = createReticle();
     this.scene.add(this.reticle);
     this.projected = new THREE.Vector3();
@@ -120,7 +122,9 @@ export class Renderer {
   applyQuality(preset) {
     const dpr = window.devicePixelRatio || 1;
     // Ultra supersamples: it renders above the screen's own resolution and scales down.
-    this.pixelRatio = preset.supersample ? Math.min(2.5, dpr * preset.supersample) : Math.min(dpr, 2, preset.pixelRatio);
+    this.basePixelRatio = preset.supersample ? Math.min(2.5, dpr * preset.supersample) : Math.min(dpr, 2, preset.pixelRatio);
+    this.dynamic = 1; this.frameAvg = 1 / 60; this.dynClock = 0; this.fastFor = 0;
+    this.pixelRatio = this.basePixelRatio;
     // Real shadows from the sun; the map size follows the preset and low turns them off.
     const sun = this.world.sun;
     this.gl.shadowMap.enabled = preset.shadows > 0;
@@ -235,12 +239,14 @@ export class Renderer {
   }
 
   render(state, buffer, now, dt) {
+    this.effects.beginFrame(now);
     this.cars.sync(state, dt, now);
     this.projectiles.sync(state, buffer, now, now);
+    this.effects.endFrame();
     this.pickups.sync(state.pads, now, state.padKinds);
     // Keep the shadow box over whatever the camera is looking at.
     const sun = this.world.sun, look = this.chase.look;
-    sun.target.position.set(look.x, 0, look.z);
+    sun.target.position.set(look.x, look.y - 1.4, look.z);
     sun.position.copy(this.world.sunDir).multiplyScalar(260).add(sun.target.position);
     const mine = state.cars.get(state.myId);
     if (mine) {
@@ -260,7 +266,30 @@ export class Renderer {
     this.flare.update(this.camera);
     if (this.finish) { this.finish.uniforms.uBlur.value = this.speedBlur; this.finish.uniforms.uTime.value = now; }
     this.composer.render(dt);
-    this.quality.sample(dt);
+    this.adaptResolution(dt);
+  }
+
+  /**
+   * Dynamic resolution: when frames run long, render fewer pixels (down to 60% of the preset)
+   * before giving up a whole quality preset; climb back once there is headroom again.
+   */
+  adaptResolution(dt) {
+    if (dt > 0.25) return; // a hidden tab or a hitch, not a trend
+    this.frameAvg += (dt - this.frameAvg) * 0.05;
+    this.dynClock += dt;
+    const floor = this.dynamic <= 0.61;
+    this.quality.sample(dt, floor);
+    if (this.dynClock < 0.75 || this.quality.locked) return;
+    this.dynClock = 0;
+    let next = this.dynamic;
+    if (this.frameAvg > 1 / 50 && this.dynamic > 0.6) { next = Math.max(0.6, this.dynamic - 0.1); this.fastFor = 0; }
+    else if (this.frameAvg < 1 / 57) { this.fastFor += 1; if (this.fastFor >= 4 && this.dynamic < 1) { next = Math.min(1, this.dynamic + 0.1); this.fastFor = 0; } }
+    else this.fastFor = 0;
+    if (next !== this.dynamic) {
+      this.dynamic = next;
+      this.pixelRatio = Math.max(0.5, this.basePixelRatio * next);
+      this.resize();
+    }
   }
 }
 

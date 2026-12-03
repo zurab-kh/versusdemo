@@ -62,7 +62,7 @@ export class Room {
       else if (this.world.cars.size < MAX_CARS) {
         car = this.spawnCar({ name: player.name, bot: false });
         const p = this.world.track.pointAt(this.world.track.n - 10, 0);
-        Object.assign(car, { x: p.x, z: p.z, h: p.h, ti: this.world.track.n - 10, prevTi: this.world.track.n - 10, progress: -10 });
+        Object.assign(car, { x: p.x, z: p.z, h: p.h, y: this.world.track.elev[this.world.track.wrap(this.world.track.n - 10)], vy: 0, ti: this.world.track.n - 10, prevTi: this.world.track.n - 10, progress: -10 });
       }
     }
     if (!car) return false;

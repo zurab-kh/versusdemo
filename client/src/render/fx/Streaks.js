@@ -46,21 +46,28 @@ export class Streaks {
   /** A bullet: the glowing head flies from a to b at `speed`, dragging a tail of `length`. */
   bullet(ax, ay, az, bx, by, bz, color, width = 0.22, speed = 620, length = 16, gain = 1) {
     const item = this.items[this.cursor = (this.cursor + 1) % MAX];
+    this.awake = true;
     const total = Math.hypot(bx - ax, by - ay, bz - az) || 1;
-    Object.assign(item, { ax, ay, az, bx, by, bz, color, width, speed, length, total, gain, t: 0, life: total / speed + 0.04, max: 0, bolt: false });
+    const yo = this.yo || 0;
+    Object.assign(item, { ax, ay: ay + yo, az, bx, by: by + yo, bz, color, width, speed, length, total, gain, t: 0, life: total / speed + 0.04, max: 0, bolt: false });
   }
 
   /** A static segment that flickers out (lightning, beams). */
   bolt(ax, ay, az, bx, by, bz, color, width, life, gain = 1) {
     const item = this.items[this.cursor = (this.cursor + 1) % MAX];
-    Object.assign(item, { ax, ay, az, bx, by, bz, color, width, life, gain, max: life, bolt: true, t: 0 });
+    this.awake = true;
+    const yo = this.yo || 0;
+    Object.assign(item, { ax, ay: ay + yo, az, bx, by: by + yo, bz, color, width, life, gain, max: life, bolt: true, t: 0 });
   }
 
   update(dt, camera) {
+    if (!this.awake) return;
     const { pos, col } = this;
+    let alive = 0;
     this.items.forEach((s, i) => {
       const o = i * 12;
       if (s.life <= 0) { if (pos[o] !== 0 || pos[o + 9] !== 0) pos.fill(0, o, o + 12); return; }
+      alive++;
       s.life -= dt; s.t += dt;
       let hx, hy, hz, tx, ty, tz, k = 1;
       dir.set(s.bx - s.ax, s.by - s.ay, s.bz - s.az).normalize();
@@ -82,6 +89,8 @@ export class Streaks {
       k *= s.gain || 1;
       for (let v = 0; v < 4; v++) { col[o + v * 3] = s.color.r * k; col[o + v * 3 + 1] = s.color.g * k; col[o + v * 3 + 2] = s.color.b * k; }
     });
+    if (!alive) this.awake = false;
+    this.mesh.visible = alive > 0;
     this.mesh.geometry.attributes.position.needsUpdate = true;
     this.mesh.geometry.attributes.color.needsUpdate = true;
   }

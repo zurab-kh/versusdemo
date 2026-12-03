@@ -22,7 +22,7 @@ export function survivalSystem(world, dt) {
 function respawn(world, car) {
   const lane = ((car.id % 3) - 1) * 5;
   const p = world.track.pointAt(car.ti, lane);
-  car.x = p.x; car.z = p.z; car.h = p.h; car.y = 0; car.vy = 0;
+  car.x = p.x; car.z = p.z; car.h = p.h; car.y = world.track.heightAt(p.x, p.z); car.vy = 0;
   car.vx = Math.cos(p.h) * 12; car.vz = Math.sin(p.h) * 12;
   car.alive = true;
   car.hp = car.stats.maxHp;

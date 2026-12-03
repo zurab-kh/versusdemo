@@ -42,7 +42,7 @@ export class World {
       resetCarForMatch(car);
       const index = track.n - 6 - Math.floor(slot / 2) * 5;
       const p = track.pointAt(index, slot % 2 ? -5 : 5);
-      car.x = p.x; car.z = p.z; car.h = p.h;
+      car.x = p.x; car.z = p.z; car.h = p.h; car.y = track.elev[track.wrap(index)]; car.vy = 0;
       car.ti = car.prevTi = track.wrap(index);
       car.progress = index - track.n;
       slot++;

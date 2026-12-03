@@ -94,17 +94,11 @@ export function createCarModel(assets, colorHex, bodyIndex = 1) {
 
   // Nitro afterburners: two crossed flame cards per exhaust, hot end at the tailpipe.
   const jets = new THREE.Group();
-  const jetMap = assets.texture('vfxJet');
-  if (jetMap) {
-    const jetGeo = new THREE.PlaneGeometry(1, 1).translate(0.5, 0, 0);
-    const jetMat = new THREE.MeshBasicMaterial({ map: jetMap, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, side: THREE.DoubleSide });
-    for (const z of [0.55, -0.55]) for (const twist of [0, Math.PI / 2]) {
-      const card = new THREE.Mesh(jetGeo, jetMat);
-      card.scale.set(-5.2, 1.5, 1);
-      card.rotation.x = twist;
-      card.position.set(-spec.footprint[0] * 0.36, 0.7, z);
-      jets.add(card);
-    }
+  // Two anchors at the tailpipes; the flames themselves are procedural (fx/Thruster.js).
+  for (const z of [0.55, -0.55]) {
+    const nozzle = new THREE.Object3D();
+    nozzle.position.set(-spec.footprint[0] * 0.36, 0.7, z);
+    jets.add(nozzle);
   }
   jets.visible = false;
   body.add(jets);
@@ -172,6 +166,6 @@ export function createCarModel(assets, colorHex, bodyIndex = 1) {
 
   return {
     root, body, wheels, shadow, flash, charge, chargeT: 0, pod, podKick: 0, jets, coil, shield, glow, beam, lamps, plate, label, paints, tint, color, colorHex, spec,
-    tail: fw * 0.36, roll: 0, pitch: 0, tilt: 0, lift: 0, ti: -1, lastForward: 0, hit: 0, wrecked: false, boosting: false, trails: null,
+    tail: fw * 0.36, roll: 0, pitch: 0, tilt: 0, lift: null, up: 0, ground: 0, ti: -1, lastForward: 0, hit: 0, wrecked: false, boosting: false, trails: null,
   };
 }

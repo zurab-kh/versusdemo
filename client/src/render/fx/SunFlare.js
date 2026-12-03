@@ -43,7 +43,7 @@ export class SunFlare {
       ghost.position.set(sunScreen.x * (1 - along * 1.6), sunScreen.y * (1 - along * 1.6), 0.2).unproject(camera);
       const distance = ghost.position.distanceTo(camera.position);
       ghost.scale.setScalar(size * distance * 0.0016);
-      ghost.material.opacity = strength * 0.16;
+      ghost.material.opacity = strength * 0.06;
     }
   }
 }

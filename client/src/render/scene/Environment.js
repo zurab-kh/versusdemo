@@ -1,6 +1,21 @@
 import * as THREE from 'three';
 import { ribbon, span } from './ribbon.js';
 import { litWindowsMask } from '../textures.js';
+import { buildNatureLand } from './NatureLand.js';
+
+/** Render the sky dome into a cube map once and pre-filter it for image-based lighting. */
+function bakeSky(skyMesh, renderer) {
+  if (!skyMesh) return null;
+  const target = new THREE.WebGLCubeRenderTarget(256, { type: THREE.HalfFloatType });
+  const probe = new THREE.CubeCamera(1, 6000, target);
+  const stage = new THREE.Scene();
+  stage.add(new THREE.Mesh(skyMesh.geometry, skyMesh.material));
+  probe.update(renderer, stage);
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  const map = pmrem.fromCubemap(target.texture).texture;
+  target.dispose(); pmrem.dispose();
+  return map;
+}
 
 const SKY_VERT = `varying vec3 vDir; void main(){ vDir = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`;
 // The photographed panorama covers the half of the sky around the sun at its true proportions;
@@ -118,6 +133,27 @@ export function buildEnvironment(scene, track, assets) {
   const fill = new THREE.DirectionalLight(0x9fc0e8, 0.45);
   fill.position.set(-sunDir.x * 300, 220, -sunDir.z * 300);
   scene.add(fill);
+
+  // Sky, light and helpers every circuit shares; a nature circuit builds its own land from here.
+  const common = {
+    center: new THREE.Vector3(cx, 0, cz),
+    sunDir, sun, fill,
+    sunVisual: new THREE.Vector3(Math.cos(sunAngle), 0.075, Math.sin(sunAngle)).normalize(),
+    bakeEnvironment: (renderer) => bakeSky(skyMesh, renderer),
+    setDaylight(k) {
+      hemi.intensity = 0.16 + 0.99 * k;
+      sun.intensity = 3.6 * k;
+      fill.intensity = 0.45 * k;
+      scene.fog.color.copy(gloom).lerp(haze, k);
+    },
+  };
+  if (track.kind === 'nature') {
+    // Clearer air in the countryside: the hills and mountains should read far away.
+    scene.fog.density = 0.00052;
+    scene.fog.color.set(0xa7a49f);
+    haze.set(0xa7a49f);
+    return buildNatureLand(scene, track, assets, common);
+  }
 
   const ground = new THREE.Mesh(
     // Subdivided: one giant quad interpolates depth too coarsely and bleeds through the road.

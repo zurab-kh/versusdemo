@@ -20,8 +20,8 @@ export function buildTrackMesh(scene, track, assets) {
   // Rain-slick asphalt: a second UV set lays a puddle mask over the world, so wet patches
   // mirror the sunset while the rest stays a damp sheen.
   const worldUv = [];
-  const roadGeometry = ribbon(track, ({ x, z, nx, nz, hw, dist }, pos, uv) => {
-    pos.push(x + nx * hw, 0, z + nz * hw, x - nx * hw, 0, z - nz * hw);
+  const roadGeometry = ribbon(track, ({ x, y, z, nx, nz, hw, dist }, pos, uv) => {
+    pos.push(x + nx * hw, y, z + nz * hw, x - nx * hw, y, z - nz * hw);
     uv.push(-hw / 14, dist / 14, hw / 14, dist / 14);
     worldUv.push((x + nx * hw) / 95, (z + nz * hw) / 95, (x - nx * hw) / 95, (z - nz * hw) / 95);
   });
@@ -39,9 +39,9 @@ export function buildTrackMesh(scene, track, assets) {
   const kerbMap = kerbTexture();
   for (const side of [1, -1]) {
     const kerb = new THREE.Mesh(
-      ribbon(track, ({ x, z, nx, nz, hw, dist }, pos, uv) => {
+      ribbon(track, ({ x, y, z, nx, nz, hw, dist }, pos, uv) => {
         const a = (hw - 0.15) * side, b = (hw - 1.9) * side;
-        pos.push(x + nx * a, 0.035, z + nz * a, x + nx * b, 0.035, z + nz * b);
+        pos.push(x + nx * a, y + 0.035, z + nz * a, x + nx * b, y + 0.035, z + nz * b);
         uv.push(0, dist / 9, 1, dist / 9);
       }),
       new THREE.MeshStandardMaterial({ map: kerbMap, roughness: 0.75, metalness: 0, envMapIntensity: 0.2, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 }),
@@ -51,8 +51,8 @@ export function buildTrackMesh(scene, track, assets) {
   }
 
   const paint = new THREE.Mesh(
-    ribbon(track, ({ x, z, nx, nz, hw, dist }, pos, uv) => {
-      pos.push(x + nx * hw, 0.025, z + nz * hw, x - nx * hw, 0.025, z - nz * hw);
+    ribbon(track, ({ x, y, z, nx, nz, hw, dist }, pos, uv) => {
+      pos.push(x + nx * hw, y + 0.025, z + nz * hw, x - nx * hw, y + 0.025, z - nz * hw);
       uv.push(0, dist / 26, 1, dist / 26);
     }),
     new THREE.MeshBasicMaterial({ map: laneTexture(), transparent: true, depthWrite: false, opacity: 0.85, side: THREE.DoubleSide }),
@@ -63,10 +63,10 @@ export function buildTrackMesh(scene, track, assets) {
   const barrierMap = assets.tiled('barrier', 1);
   for (const side of [1, -1]) {
     const wall = new THREE.Mesh(
-      ribbon(track, ({ k, s, x, z, nx, nz, hw }, pos, uv, col) => {
+      ribbon(track, ({ k, s, x, y, z, nx, nz, hw }, pos, uv, col) => {
         const ox = x + nx * hw * side, oz = z + nz * hw * side;
         // A row of marker lights along the top of the barrier.
-        pos.push(ox, 1.24, oz, ox, 1.36, oz);
+        pos.push(ox, y + 1.24, oz, ox, y + 1.36, oz);
         const c = neonOf(track, k, side), lit = Math.floor(s / 2) % 3 === 0 ? 0.9 : 0.05;
         col.push(c.r * lit, c.g * lit, c.b * lit, c.r * lit, c.g * lit, c.b * lit);
       }),
@@ -75,10 +75,11 @@ export function buildTrackMesh(scene, track, assets) {
     scene.add(wall);
     // The barrier itself: precast concrete with a painted band, lit like the rest of the world.
     const barrier = new THREE.Mesh(
-      ribbon(track, ({ x, z, nx, nz, hw, dist }, pos, uv) => {
+      ribbon(track, ({ x, y, z, nx, nz, hw, dist }, pos, uv) => {
         const ox = x + nx * hw * side, oz = z + nz * hw * side;
-        pos.push(ox, -0.3, oz, ox, 1.25, oz);
-        uv.push(dist / 11, 0, dist / 11, 1);
+        // Reaches well below the road so the terrain edge never shows under it on hills.
+        pos.push(ox, y - 1.3, oz, ox, y + 1.25, oz);
+        uv.push(dist / 11, -0.65, dist / 11, 1);
       }),
       new THREE.MeshStandardMaterial({ map: barrierMap, color: barrierMap ? 0xd8d8d8 : 0x8a8a8a, roughness: 0.9, metalness: 0, envMapIntensity: 0.3, side: THREE.DoubleSide }),
     );
@@ -114,19 +115,21 @@ export function buildTrackMesh(scene, track, assets) {
   let n = 0;
   for (let i = 0; i < track.n - every + 1; i += every) {
     const zone = track.zoneAt(i).id;
-    if (zone === 'tunnel' || zone === 'coast') continue;
+    // City: lamps everywhere but the tunnel and the beach. Countryside: only along the start meadow.
+    if (zone === 'tunnel' || zone === 'coast' || (track.kind === 'nature' && zone !== 'meadow')) continue;
+    const gy = track.elev[i];
     for (const side of [1, -1]) {
       const nx = -track.tz[i] * side, nz = track.tx[i] * side, hw = track.hw[i];
       q.setFromAxisAngle(up, -Math.atan2(nz, nx));
-      p.set(track.px[i] + nx * (hw + 1.2), 0, track.pz[i] + nz * (hw + 1.2));
+      p.set(track.px[i] + nx * (hw + 1.2), gy, track.pz[i] + nz * (hw + 1.2));
       pylons.setMatrixAt(n, m.compose(p, q, one));
       lamps.setMatrixAt(n, m.compose(p, q, one));
       lamps.setColorAt(n, neonOf(track, i, side));
       const glow = neonOf(track, i, side).lerp(new THREE.Color(0xffffff), 0.25);
-      p.set(track.px[i] + nx * (hw - 2.6), 0.06, track.pz[i] + nz * (hw - 2.6));
+      p.set(track.px[i] + nx * (hw - 2.6), gy + 0.06, track.pz[i] + nz * (hw - 2.6));
       pools.setMatrixAt(n, m.compose(p, flatQ, one)); pools.setColorAt(n, glow);
       p.y = 6.9;
-      cones.setMatrixAt(n, m.compose(p.set(track.px[i] + nx * (hw - 0.6), 6.9, track.pz[i] + nz * (hw - 0.6)), flatQ, one)); cones.setColorAt(n, glow);
+      cones.setMatrixAt(n, m.compose(p.set(track.px[i] + nx * (hw - 0.6), gy + 6.9, track.pz[i] + nz * (hw - 0.6)), flatQ, one)); cones.setColorAt(n, glow);
       n++;
     }
   }
@@ -141,7 +144,10 @@ export function buildTrackMesh(scene, track, assets) {
   for (const index of track.boosts) {
     const at = track.pointAt(index);
     const pad = new THREE.Mesh(new THREE.PlaneGeometry(14, 11).rotateX(-Math.PI / 2), boostMaterial);
-    pad.position.set(at.x, 0.05, at.z);
+    pad.position.set(at.x, track.elev[track.wrap(index)] + 0.05, at.z);
+    // Tilt with the road's grade.
+    pad.rotation.order = 'YZX';
+    pad.rotation.z = Math.atan2(track.elev[track.wrap(index + 1)] - track.elev[track.wrap(index - 1)], track.spacing * 2);
     pad.rotation.y = -at.h;
     pad.renderOrder = 2;
     scene.add(pad);
@@ -158,14 +164,14 @@ export function buildTrackMesh(scene, track, assets) {
     const { from, count } = span(zone, 3);
     if (count < 4) continue;
     for (const side of [1, -1]) {
-      scene.add(new THREE.Mesh(ribbon(track, ({ x, z, nx, nz, hw, dist }, pos, uv) => {
+      scene.add(new THREE.Mesh(ribbon(track, ({ x, y, z, nx, nz, hw, dist }, pos, uv) => {
         const ox = x + nx * (hw + 0.12) * side, oz = z + nz * (hw + 0.12) * side;
-        pos.push(ox, 1.25, oz, ox, 4.6, oz);
+        pos.push(ox, y + 1.25, oz, ox, y + 4.6, oz);
         uv.push(dist / 1.3, 0, dist / 1.3, 3.35 / 1.3);
       }, from, count), fenceMaterial));
       for (let s = from; s < from + count; s += 3) {
         const k = track.wrap(s), hw = track.hw[k];
-        posts.push(new THREE.Matrix4().makeTranslation(track.px[k] - track.tz[k] * (hw + 0.12) * side, 0, track.pz[k] + track.tx[k] * (hw + 0.12) * side));
+        posts.push(new THREE.Matrix4().makeTranslation(track.px[k] - track.tz[k] * (hw + 0.12) * side, track.elev[k], track.pz[k] + track.tx[k] * (hw + 0.12) * side));
       }
     }
   }
@@ -182,7 +188,7 @@ export function buildTrackMesh(scene, track, assets) {
   for (const index of track.jumps) {
     const at = track.pointAt(index), w = track.hw[index] - 2.2, L = RAMP.length, H = RAMP.height;
     const ramp = new THREE.Group();
-    ramp.position.set(at.x, 0, at.z);
+    ramp.position.set(at.x, track.elev[track.wrap(index)], at.z);
     ramp.rotation.y = -at.h;
     // Local space: x runs along the road, the lip is at x = 0.
     const slope = new THREE.BufferGeometry();
@@ -208,7 +214,7 @@ export function buildTrackMesh(scene, track, assets) {
   // Start / finish gate with the league banner.
   const start = track.pointAt(0), hw0 = track.hw[0];
   const gate = new THREE.Group();
-  gate.position.set(start.x, 0, start.z);
+  gate.position.set(start.x, track.elev[0], start.z);
   gate.rotation.y = -start.h;
   const dark = new THREE.MeshStandardMaterial({ color: 0x15182c, roughness: 0.5, metalness: 0.6 });
   for (const sgn of [1, -1]) {

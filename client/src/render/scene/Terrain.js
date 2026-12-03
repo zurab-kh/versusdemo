@@ -6,7 +6,7 @@ function seeded(seed) {
 }
 
 /** A faceted boulder: an icosphere pushed around by a few random lobes, 1 unit across. */
-function rockGeometry(seed) {
+export function rockGeometry(seed) {
   const rand = seeded(seed);
   const lobes = Array.from({ length: 7 }, () => ({ dir: new THREE.Vector3(rand() - 0.5, rand() - 0.5, rand() - 0.5).normalize(), gain: (rand() - 0.35) * 0.5, tight: 1.5 + rand() * 3 }));
   const base = new THREE.IcosahedronGeometry(0.5, 3);
@@ -66,33 +66,36 @@ export function buildTerrain(scene, track, assets, world) {
   };
   const beside = (index, side, lateral) => {
     const i = track.wrap(index);
-    return { x: track.px[i] - track.tz[i] * side * lateral, z: track.pz[i] + track.tx[i] * side * lateral };
+    // Rocks sit on the landscape: the terrain height there when there is one, else the road's.
+    const x = track.px[i] - track.tz[i] * side * lateral, z = track.pz[i] + track.tx[i] * side * lateral;
+    return { x, z, y: world?.groundAt ? world.groundAt(x, z) : track.elev[i] };
   };
 
   // ── Canyon along the switchbacks ──────────────────────────────────────────
-  for (const zone of track.zones.filter((z) => z.id === 'hills')) {
+  for (const zone of track.zones.filter((z) => z.id === 'hills' || z.id === 'canyon')) {
     for (let i = zone.start + 4; i < zone.end - 4; i += 5) {
       for (const side of [1, -1]) {
         const hw = track.hw[track.wrap(i)];
         // Rubble at the foot of the wall, then the wall itself, then the shoulders behind it.
-        if (rand() < 0.7) { const s = 3 + rand() * 4; const p = beside(i, side, hw + 4 + rand() * 4); rock(p.x, s * 0.2, p.z, s, s * 0.8, s); }
+        if (rand() < 0.7) { const s = 3 + rand() * 4; const p = beside(i, side, hw + 4 + rand() * 4); rock(p.x, p.y + s * 0.2, p.z, s, s * 0.8, s); }
         const wall = 20 + rand() * 16, p = beside(i + Math.floor(rand() * 3), side, hw + 16 + rand() * 8);
-        rock(p.x, wall * 0.28, p.z, wall, wall * (0.9 + rand() * 0.8), wall);
-        if (rand() < 0.6) { const big = 38 + rand() * 30, b = beside(i, side, hw + 46 + rand() * 30); rock(b.x, big * 0.3, b.z, big, big * (0.8 + rand() * 0.7), big); }
+        rock(p.x, p.y + wall * 0.28, p.z, wall, wall * (0.9 + rand() * 0.8), wall);
+        if (rand() < 0.6) { const big = 38 + rand() * 30, b = beside(i, side, hw + 46 + rand() * 30); rock(b.x, b.y + big * 0.3, b.z, big, big * (0.8 + rand() * 0.7), big); }
       }
     }
     // Stone arches spanning the road.
     for (const f of [0.3, 0.72]) {
       const i = Math.floor(zone.start + (zone.end - zone.start) * f), hw = track.hw[track.wrap(i)];
       const heading = Math.atan2(track.tz[track.wrap(i)], track.tx[track.wrap(i)]);
-      for (const side of [1, -1]) { const p = beside(i, side, hw + 7); rock(p.x, 8, p.z, 13, 30, 13); }
+      const base = track.elev[track.wrap(i)];
+      for (const side of [1, -1]) { const p = beside(i, side, hw + 7); rock(p.x, base + 8, p.z, 13, 30, 13); }
       const c = beside(i, 1, 0);
-      rock(c.x, 21, c.z, 11, 9, hw * 2 + 30, -heading);
+      rock(c.x, base + 21, c.z, 11, 9, hw * 2 + 30, -heading);
     }
   }
 
   // ── Boulders where the beach meets the water ──────────────────────────────
-  if (world) {
+  if (world && world.shoreZ != null) {
     for (let k = 0; k < 46; k++) {
       const s = 4 + rand() * 9;
       rock(world.center.x - 760 + rand() * 1520, s * 0.15 - 0.5, world.shoreZ + 4 + rand() * 60, s, s * 0.7, s);
