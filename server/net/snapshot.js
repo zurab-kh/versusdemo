@@ -27,7 +27,7 @@ export function encodeWorld(room) {
     tm: Math.round(room.timer * 10) / 10,
     rt: round2(world.time),
     c: cars,
-    r: world.rockets.map((r) => [r.id, round2(r.x), round2(r.z), round2(r.h), r.target, r.owner]),
+    r: world.rockets.map((r) => [r.id, round2(r.x), round2(r.z), round2(r.h), r.target, r.owner, round2(r.y), round2(r.pitch)]),
     m: world.mines.map((m) => [m.id, round2(m.x), round2(m.z), m.arm <= 0 ? 1 : 0, m.owner]),
     p: pads,
     pk: kinds,

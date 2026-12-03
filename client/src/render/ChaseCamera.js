@@ -3,8 +3,11 @@ import { lerp, lerpAngle } from '@shared/math.js';
 
 /** Damped third-person chase camera with speed FOV, shake and a cinematic orbit mode. */
 export class ChaseCamera {
-  constructor(camera) {
+  constructor(camera, track = null) {
     this.camera = camera;
+    this.track = track;
+    this.near = {};
+    this.ti = -1;
     this.heading = 0;
     this.look = new THREE.Vector3();
     this.pos = new THREE.Vector3(0, 30, -40);
@@ -16,6 +19,7 @@ export class ChaseCamera {
 
   /** Follow a car. speedRatio: 0..1.3, boosting widens the FOV further. */
   follow(x, z, h, speedRatio, boosting, shake, dt, steer = 0) {
+    this.carX = x; this.carZ = z;
     // Bank into corners a touch, like a camera car.
     this.roll = lerp(this.roll, -steer * Math.min(1, speedRatio) * 0.045, 1 - Math.exp(-4 * dt));
     if (this.snap) { this.heading = h; }
@@ -24,9 +28,33 @@ export class ChaseCamera {
     const tx = x - Math.cos(this.heading) * dist, tz = z - Math.sin(this.heading) * dist;
     const k = this.snap ? 1 : 1 - Math.exp(-14 * dt);
     this.pos.x = lerp(this.pos.x, tx, k); this.pos.z = lerp(this.pos.z, tz, k); this.pos.y = lerp(this.pos.y, height, k);
+    this.keepInside();
     this.look.set(x + Math.cos(h) * 7, 1.4, z + Math.sin(h) * 7);
     this.apply(62 + speedRatio * 13 + (boosting ? 7 : 0), shake, dt);
     this.snap = false;
+  }
+
+  /**
+   * Never let the camera swing out past a barrier: hugging a wall at speed would otherwise put
+   * the lens behind the concrete. Above the fence line it may look over, so only low cameras clamp.
+   */
+  keepInside() {
+    const { track, near, pos } = this;
+    if (!track) return;
+    track.nearest(pos.x, pos.z, this.ti, near);
+    // The local search only looks a few samples around the last answer. After a jump (the start,
+    // a respawn) it can lock onto the wrong stretch, so re-search the whole lap when the answer
+    // is implausibly far away.
+    const off = Math.hypot(pos.x - track.px[near.index], pos.z - track.pz[near.index]);
+    if (this.ti < 0 || off > track.hw[near.index] + 25) track.nearest(pos.x, pos.z, -1, near);
+    this.ti = near.index;
+    const limit = track.hw[near.index] - 0.8;
+    // Only when the car itself is on that stretch: never drag the camera across the map.
+    if (Math.hypot(this.carX - track.px[near.index], this.carZ - track.pz[near.index]) > 40) return;
+    if (pos.y < 6 && Math.abs(near.lateral) > limit) {
+      const push = (Math.abs(near.lateral) - limit) * Math.sign(near.lateral);
+      pos.x -= near.nx * push; pos.z -= near.nz * push;
+    }
   }
 
   /**

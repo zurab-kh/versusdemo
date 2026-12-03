@@ -6,8 +6,8 @@
 export const PRESETS = [
   { id: 'low', pixelRatio: 0.75, msaa: 0, bloom: false, vignette: true, shadows: 0 },
   { id: 'medium', pixelRatio: 1, msaa: 2, bloom: true, vignette: true, shadows: 1024 },
-  { id: 'high', pixelRatio: 1.5, msaa: 4, bloom: true, vignette: true, shadows: 2048 },
-  { id: 'ultra', pixelRatio: 2, supersample: 1.5, msaa: 4, bloom: true, vignette: true, shadows: 4096 },
+  { id: 'high', pixelRatio: 1.5, msaa: 4, bloom: true, vignette: true, shadows: 2048, ao: true },
+  { id: 'ultra', pixelRatio: 2, supersample: 1.5, msaa: 4, bloom: true, vignette: true, shadows: 4096, ao: true },
 ];
 const KEY = 'wreckline.quality';
 const SLOW_FRAME = 1 / 42, WINDOW = 150;

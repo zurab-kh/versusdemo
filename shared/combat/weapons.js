@@ -1,7 +1,10 @@
 /** Weapon tuning. Tier-indexed arrays use index = tier - 1. */
 export const WEAPONS = Object.freeze({
   rocket: {
-    speed: 86, turn: 3.0, life: 3.4, radius: 8,
+    // Flight: leaves the roof pod climbing at launchPitch, accelerates from launchSpeed to speed,
+    // coasts for boost seconds (the climb), then turns at up to `turn` rad/s onto the target in 3D.
+    speed: 92, turn: 3.2, life: 4.2, radius: 8,
+    launchSpeed: 40, launchPitch: 0.5, boost: 0.38, accel: 140,
     lockRange: 140, lockCone: 0.55,
     // Every car carries the basic launcher (index 0); the Hellfire upgrade adds three tiers.
     damage: [32, 44, 57, 72],

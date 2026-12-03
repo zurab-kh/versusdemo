@@ -7,9 +7,10 @@
 
 /** Chassis classes. `body` indexes the car meshes in the renderer. */
 export const CHASSIS = Object.freeze({
-  interceptor: { body: 0, speed: 1.06, accel: 1.1, turn: 1.08, grip: 1.05, hp: 85, armor: 1, ram: 0.8, nitro: 1.1 },
-  brawler: { body: 1, speed: 1, accel: 1, turn: 1, grip: 1, hp: 105, armor: 1, ram: 1, nitro: 1 },
-  juggernaut: { body: 2, speed: 0.95, accel: 0.92, turn: 0.93, grip: 1.1, hp: 140, armor: 0.92, ram: 1.6, nitro: 0.9 },
+  // `pod` is the height of the roof rocket pod each body carries (where rockets leave from).
+  interceptor: { body: 0, pod: 1.55, speed: 1.06, accel: 1.1, turn: 1.08, grip: 1.05, hp: 85, armor: 1, ram: 0.8, nitro: 1.1 },
+  brawler: { body: 1, pod: 2.45, speed: 1, accel: 1, turn: 1, grip: 1, hp: 105, armor: 1, ram: 1, nitro: 1 },
+  juggernaut: { body: 2, pod: 2.75, speed: 0.95, accel: 0.92, turn: 0.93, grip: 1.1, hp: 140, armor: 0.92, ram: 1.6, nitro: 0.9 },
 });
 export const CHASSIS_IDS = Object.keys(CHASSIS);
 

@@ -298,12 +298,14 @@ export class Effects {
   }
 
   /** Launch: a back-blast of flame and smoke out of the pod, and a hard flash. */
-  rocketLaunch(x, z, h) {
+  rocketLaunch(x, y, z, h, pitch = 0.7) {
     if (this.distance(x, z) > 140) return;
-    const bx = -Math.cos(h), bz = -Math.sin(h), y = 1.5;
-    this.flashes.line({ x: x - bx * 0.5, y, z: z - bz * 0.5, dx: bx, dz: bz, length: 3.4, width: 1.7, life: 0.08, fade: 0.6 });
+    // Exhaust blasts out of the back of the tube: backwards and down, against the climb.
+    const cp = Math.cos(pitch), bx = -Math.cos(h) * cp, by = -Math.sin(pitch), bz = -Math.sin(h) * cp;
+    this.flashes.line({ x, y, z, dx: bx, dy: by, dz: bz, length: 3.2, width: 1.6, life: 0.08, fade: 0.6 });
     this.sparks.spawn(x, y, z, 0, 0, 0, 0.08, 7, 1, 0.85, 0.6);
-    for (let i = 0; i < 6; i++) this.puffs.spawn({ x: x + bx * (1.5 + i * 0.6), y: y + rnd(0.4), z: z + bz * (1.5 + i * 0.6), size: 1 + Math.random() * 0.6, life: 1.1 + Math.random() * 0.5, grow: 2, vx: bx * (6 + Math.random() * 6) + rnd(2), vy: 0.8 + Math.random(), vz: bz * (6 + Math.random() * 6) + rnd(2), r: 0.62, g: 0.6, b: 0.58, a: 0.5, spin: rnd(0.8) });
+    // A short puff of back-blast: enough to read the launch, never a curtain over the car.
+    for (let i = 0; i < 3; i++) this.puffs.spawn({ x: x + bx * (1 + i * 0.5), y: Math.max(0.4, y + by * (1 + i * 0.5)) + rnd(0.2), z: z + bz * (1 + i * 0.5), size: 0.6 + Math.random() * 0.3, life: 0.7 + Math.random() * 0.3, grow: 1.6, vx: bx * (3 + Math.random() * 3) + rnd(1), vy: 0.6 + Math.random() * 0.5, vz: bz * (3 + Math.random() * 3) + rnd(1), r: 0.66, g: 0.65, b: 0.63, a: 0.38, spin: rnd(0.8) });
     for (let i = 0; i < 10; i++) this.sparks.spawn(x, y, z, bx * (14 + Math.random() * 16) + rnd(8), rnd(6), bz * (14 + Math.random() * 16) + rnd(8), 0.2 + Math.random() * 0.2, 1, 1, 0.75, 0.4, 3, 8);
   }
 
@@ -311,16 +313,16 @@ export class Effects {
    * One frame of a rocket in flight. The contrail is laid evenly along the path flown since the
    * last frame (px, pz), so it stays a continuous ribbon of smoke at any frame rate.
    */
-  rocketTrail(x, y, z, h, px = x, pz = z) {
-    const bx = -Math.cos(h), bz = -Math.sin(h);
+  rocketTrail(x, y, z, h, pitch = 0, px = x, py = y, pz = z) {
+    const cp = Math.cos(pitch), bx = -Math.cos(h) * cp, by = -Math.sin(pitch), bz = -Math.sin(h) * cp;
     if (this.plumes.enabled) {
       // The engine flame is redrawn every frame from a random frame of the loop: it flickers.
-      this.plumes.line({ x: x + bx * 0.72, y, z: z + bz * 0.72, dx: bx, dz: bz, length: 3.6, width: 1.1, life: 0.04, flip: true, fade: 0 });
-      const step = Math.hypot(x - px, z - pz), n = Math.min(18, Math.floor(step / 0.7));
+      this.plumes.line({ x: x + bx * 0.72, y: y + by * 0.72, z: z + bz * 0.72, dx: bx, dy: by, dz: bz, length: 3.6, width: 1.1, life: 0.04, flip: true, fade: 0 });
+      const step = Math.hypot(x - px, y - py, z - pz), n = Math.min(18, Math.floor(step / 0.7));
       for (let i = 0; i <= n; i++) {
-        const f = n ? i / n : 0, sx = px + (x - px) * f + bx * 2.4, sz = pz + (z - pz) * f + bz * 2.4;
+        const f = n ? i / n : 0, sx = px + (x - px) * f + bx * 2.4, sy = py + (y - py) * f + by * 2.4, sz = pz + (z - pz) * f + bz * 2.4;
         // A thin pale contrail that widens and thins out behind the missile.
-        this.puffs.spawn({ x: sx, y: y + rnd(0.08), z: sz, size: 0.45 + Math.random() * 0.2, life: 1.4 + Math.random() * 0.6, grow: 4, vx: rnd(0.4), vy: 0.25 + Math.random() * 0.3, vz: rnd(0.4), r: 0.82, g: 0.81, b: 0.79, a: 0.32, spin: rnd(0.6) });
+        this.puffs.spawn({ x: sx, y: Math.max(0.3, sy) + rnd(0.08), z: sz, size: 0.32 + Math.random() * 0.14, life: 0.9 + Math.random() * 0.4, grow: 3.2, vx: rnd(0.3), vy: 0.15 + Math.random() * 0.2, vz: rnd(0.3), r: 0.86, g: 0.85, b: 0.83, a: 0.26, spin: rnd(0.6) });
       }
       if (Math.random() < 0.5) this.sparks.spawn(x + bx * 1.2, y, z + bz * 1.2, bx * 16 + rnd(8), rnd(6), bz * 16 + rnd(8), 0.25, 1.4, 1, 0.7, 0.3, 2, 8);
       return;

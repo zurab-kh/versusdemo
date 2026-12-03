@@ -27,7 +27,7 @@ export class RoomManager {
   }
 
   create(code, isPublic = false) {
-    const room = new Room(code, Date.now(), config.lobbySeconds ? { lobbySeconds: config.lobbySeconds } : {});
+    const room = new Room(code, Date.now(), { ...(config.lobbySeconds ? { lobbySeconds: config.lobbySeconds } : {}), testUpgrades: config.testUpgrades });
     room.public = isPublic;
     this.rooms.set(code, room);
     return room;

@@ -109,6 +109,26 @@ export function createCarModel(assets, colorHex, bodyIndex = 1) {
   jets.visible = false;
   body.add(jets);
 
+  // Rocket pod: a four-tube launcher on a roof rail, tilted up the way the rockets climb.
+  // Shown once the rocket upgrade is fitted; it kicks back on every launch.
+  const pod = new THREE.Group();
+  const podMetal = new THREE.MeshStandardMaterial({ color: 0x3b3f45, roughness: 0.45, metalness: 0.75 });
+  const podDark = new THREE.MeshStandardMaterial({ color: 0x0d0e10, roughness: 0.8, metalness: 0.2 });
+  const box = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.42, 0.62), podMetal);
+  box.castShadow = true;
+  pod.add(box);
+  for (const [ty, tz] of [[0.1, 0.15], [0.1, -0.15], [-0.1, 0.15], [-0.1, -0.15]]) {
+    const tube = new THREE.Mesh(new THREE.CircleGeometry(0.075, 12).rotateY(Math.PI / 2), podDark);
+    tube.position.set(0.48, ty, tz);
+    pod.add(tube);
+  }
+  const rail = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.12, 0.16), podMetal);
+  rail.position.set(-0.05, -0.28, 0);
+  pod.add(rail);
+  pod.rotation.z = 0.42;
+  pod.visible = false;
+  body.add(pod);
+
   // Tesla upgrade: a glowing coil hovering over the roof.
   const coil = new THREE.Mesh(new THREE.TorusGeometry(0.42, 0.08, 8, 22).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x9fefff }));
   coil.position.set(-0.4, spec.roof + 0.45, 0);
@@ -151,7 +171,7 @@ export function createCarModel(assets, colorHex, bodyIndex = 1) {
   root.add(plate);
 
   return {
-    root, body, wheels, shadow, flash, charge, chargeT: 0, jets, coil, shield, glow, beam, lamps, plate, label, paints, tint, color, colorHex, spec,
+    root, body, wheels, shadow, flash, charge, chargeT: 0, pod, podKick: 0, jets, coil, shield, glow, beam, lamps, plate, label, paints, tint, color, colorHex, spec,
     tail: fw * 0.36, roll: 0, pitch: 0, tilt: 0, lift: 0, ti: -1, lastForward: 0, hit: 0, wrecked: false, boosting: false, trails: null,
   };
 }

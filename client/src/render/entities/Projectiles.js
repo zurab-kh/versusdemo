@@ -68,21 +68,26 @@ export class Projectiles {
   sync(state, buffer, now, time) {
     const seen = this.seen;
     seen.clear();
-    buffer.sampleRockets(now, (id, x, z, h) => {
+    buffer.sampleRockets(now, (id, x, z, h, y, rb, ra, alpha = 1) => {
+      y = y || 1.3;
+      const pitch = ra ? ra[7] + ((rb[7] || 0) - (ra[7] || 0)) * alpha : rb[7] || 0;
       seen.add(id);
       let rocket = this.rockets.get(id);
       if (!rocket) {
         rocket = this.makeRocket(); this.rockets.set(id, rocket); this.scene.add(rocket);
-        rocket.userData.px = x; rocket.userData.pz = z;
-        this.effects.rocketLaunch(x, z, h);
+        rocket.userData.px = x; rocket.userData.py = y; rocket.userData.pz = z;
+        rocket.rotation.order = 'YZX';
+        this.effects.rocketLaunch(x, y, z, h, pitch);
+        this.onLaunch?.(rb[5]);
       }
-      rocket.position.set(x, 1.3, z);
+      rocket.position.set(x, y, z);
       rocket.rotation.y = -h;
+      rocket.rotation.z = pitch;
       // Spin-stabilised, with a slight weave as the seeker hunts its target.
       rocket.userData.body.rotation.x = time * 7 + id;
-      rocket.position.y = 1.3 + Math.sin(time * 11 + id) * 0.08;
-      this.effects.rocketTrail(x, 1.3, z, h, rocket.userData.px, rocket.userData.pz);
-      rocket.userData.px = x; rocket.userData.pz = z;
+
+      this.effects.rocketTrail(x, y, z, h, pitch, rocket.userData.px, rocket.userData.py, rocket.userData.pz);
+      rocket.userData.px = x; rocket.userData.py = y; rocket.userData.pz = z;
     });
     for (const [id, rocket] of this.rockets) if (!seen.has(id)) { this.scene.remove(rocket); this.rockets.delete(id); }
 

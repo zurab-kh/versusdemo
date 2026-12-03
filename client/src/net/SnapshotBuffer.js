@@ -35,10 +35,11 @@ export class SnapshotBuffer {
   reset() { this.snaps.length = 0; this.offset = null; }
 
   /** Calls visit(id, x, z, h) for every car with an interpolated transform. */
-  sampleCars(nowSeconds, visit) { this.sample('cars', nowSeconds, visit, true); }
-  sampleRockets(nowSeconds, visit) { this.sample('rockets', nowSeconds, visit, false); }
+  sampleCars(nowSeconds, visit) { this.sample('cars', nowSeconds, visit, true, 10); }
+  /** Rockets carry height (6) and pitch (7) as well: they fly real arcs. */
+  sampleRockets(nowSeconds, visit) { this.sample('rockets', nowSeconds, visit, false, 6); }
 
-  sample(kind, nowSeconds, visit, extrapolate) {
+  sample(kind, nowSeconds, visit, extrapolate, yIndex) {
     const snaps = this.snaps;
     if (!snaps.length) return;
     const renderTime = nowSeconds + this.offset - this.delay;
@@ -52,10 +53,10 @@ export class SnapshotBuffer {
 
     for (const [id, rb] of b[kind]) {
       const ra = a[kind].get(id);
-      if (!ra || Math.abs(rb[1] - ra[1]) + Math.abs(rb[2] - ra[2]) > 40) { visit(id, rb[1], rb[2], rb[3], rb[10] || 0); continue; }
+      if (!ra || Math.abs(rb[1] - ra[1]) + Math.abs(rb[2] - ra[2]) > 40) { visit(id, rb[1], rb[2], rb[3], rb[yIndex] || 0, rb); continue; }
       let x = lerp(ra[1], rb[1], alpha), z = lerp(ra[2], rb[2], alpha);
       if (extrapolate && ahead > 0) { x += rb[4] * ahead; z += rb[5] * ahead; }
-      visit(id, x, z, lerpAngle(ra[3], rb[3], alpha), lerp(ra[10] || 0, rb[10] || 0, alpha));
+      visit(id, x, z, lerpAngle(ra[3], rb[3], alpha), lerp(ra[yIndex] || 0, rb[yIndex] || 0, alpha), rb, ra, alpha);
     }
   }
 }

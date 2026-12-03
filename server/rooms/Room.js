@@ -23,8 +23,10 @@ const ROSTER_EVERY = TICK_RATE / ROSTER_RATE;
  */
 export class Room {
   /** @param options.botFill  seats topped up with bots (0 = humans only) */
-  constructor(code, seed = Date.now(), { botFill = BOT_FILL, lobbySeconds = TIMING.lobby } = {}) {
+  constructor(code, seed = Date.now(), { botFill = BOT_FILL, lobbySeconds = TIMING.lobby, testUpgrades = null } = {}) {
     this.lobbySeconds = lobbySeconds;
+    /** Test servers only: upgrades every human car starts the race with (e.g. { rockets: 3 }). */
+    this.testUpgrades = testUpgrades;
     this.code = code;
     this.botFill = Math.max(0, Math.min(MAX_CARS, botFill));
     this.rng = createRng(seed);
@@ -179,6 +181,9 @@ export class Room {
   }
 
   enterRace() {
+    if (this.testUpgrades) {
+      for (const car of this.world.cars.values()) if (!car.bot) { car.up = { ...this.testUpgrades }; car.stats = computeStats(car.up, car.loadout); }
+    }
     this.phase = PHASE.RACE;
     this.timer = 0;
     this.world.racing = true;

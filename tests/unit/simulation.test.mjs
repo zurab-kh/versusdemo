@@ -184,3 +184,31 @@ test('a weapon crate lends a gun for a while, then the Vulcan is back', async ()
   for (let t = 0; t < BUFF_TIME[gun] + 0.2; t += DT) { room.world.time += DT; weaponSystem(room.world, DT); }
   assert.equal(activeGun(car), 'vulcan', 'and takes it back when the time is up');
 });
+
+test('a rocket climbs out of the roof pod, then dives onto its target', async () => {
+  const { weaponSystem } = await import('../../server/game/systems/weapons.js');
+  const { projectileSystem } = await import('../../server/game/systems/projectiles.js');
+  const room = new Room('rocket', 11, { botFill: 2 });
+  const player = { id: 1, name: 'Gunner', balance: 1000, carId: 0, send: () => {}, sendRaw: () => {} };
+  room.join(player);
+  room.enterCountdown(); room.enterRace();
+  room.world.time = TIMING.weaponsHot;
+  const [shooter, target] = [...room.world.cars.values()];
+  shooter.up = { rockets: 1 }; shooter.stats = computeStats(shooter.up, shooter.loadout);
+  const p = room.world.track.pointAt(shooter.ti + 25, 0);
+  Object.assign(target, { x: p.x, z: p.z, vx: 0, vz: 0, protect: 0 });
+  Object.assign(shooter, { vx: 0, vz: 0, h: Math.atan2(p.z - shooter.z, p.x - shooter.x), protect: 0 });
+  const hp = target.hp;
+  shooter.input = { th: 0, st: 0, f: 8 };
+  weaponSystem(room.world, DT);
+  shooter.input = { th: 0, st: 0, f: 0 };
+  assert.equal(room.world.rockets.length, 1, 'one rocket launched');
+  let peak = 0;
+  for (let i = 0; i < 240 && room.world.rockets.length; i++) {
+    peak = Math.max(peak, room.world.rockets[0].y);
+    Object.assign(target, { vx: 0, vz: 0 });
+    projectileSystem(room.world, DT);
+  }
+  assert.ok(peak > 3, 'it climbs first (peak ' + peak.toFixed(1) + ' m)');
+  assert.ok(target.hp < hp, 'and then hits the target');
+});

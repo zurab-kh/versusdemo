@@ -19,6 +19,9 @@ export class CarViews {
 
   get(id) { return this.models.get(id); }
 
+  /** A rocket just left this car's pod. */
+  launched(id) { const model = this.models.get(id); if (model) model.podKick = 1; }
+
   /** White-hot flicker on the bodywork when a round lands. */
   hit(id) { const model = this.models.get(id); if (model) model.hit = Math.min(1, model.hit + 0.6); }
 
@@ -91,6 +94,12 @@ export class CarViews {
       }
 
       const up = info.up || {};
+      // Roof rocket pod at the height the server launches from, with recoil after each launch.
+      model.pod.visible = (up.rockets || 0) > 0;
+      if (model.pod.visible) {
+        model.podKick = Math.max(0, model.podKick - dt * 5);
+        model.pod.position.set(-1.1 - model.podKick * 0.35, (model.chassis?.pod || 2.4) - 0.22, 0);
+      }
       model.coil.visible = !!up.tesla;
       if (model.coil.visible) model.coil.rotation.y += dt * 6;
       model.shield.visible = car.shield > 0;

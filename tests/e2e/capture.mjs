@@ -23,7 +23,7 @@ try {
   const page = await browser.newPage({ viewport: { width: 1280, height: 720 }, deviceScaleFactor: 1, locale: process.env.LANG_UI || 'ru-RU' });
   page.on('pageerror', (e) => console.error('PAGE ERROR', e.message));
   page.on('console', (m) => { if (m.type() === 'error' || m.type() === 'warning' && /asset failed/.test(m.text())) console.error('CONSOLE', m.text()); });
-  await page.goto(`http://localhost:${PORT}/?room=shots`, { waitUntil: 'domcontentloaded', timeout: 120000 });
+  await page.goto(`http://localhost:${PORT}/?room=shots${process.env.Q ? '&quality=' + process.env.Q : ''}`, { waitUntil: 'domcontentloaded', timeout: 120000 });
   await page.waitForSelector('#callsign', { timeout: 180000 });
   await sleep(1500);
   await page.screenshot({ path: path.join(out, 'shot-menu.png') });
@@ -70,6 +70,17 @@ try {
     for (let i = 1; i <= Number(process.env.SHOTS || 3); i++) {
       await sleep(6000);
       await page.screenshot({ path: path.join(out, `shot-race-${i}.png`) });
+      if (process.env.PROBE) console.log('probe', JSON.stringify(await page.evaluate((pts) => {
+        const r = window.__wreckline.renderer, THREE_ = r.camera.constructor;
+        const ray = new r.raycaster.constructor();
+        return pts.map(([px, py]) => {
+          ray.setFromCamera({ x: (px / innerWidth) * 2 - 1, y: -(py / innerHeight) * 2 + 1 }, r.camera);
+          const hit = ray.intersectObjects(r.scene.children, true).filter((h) => h.object.visible)[0];
+          if (!hit) return 'none';
+          const o = hit.object, m = Array.isArray(o.material) ? o.material[0] : o.material;
+          return `${o.type}/${m.type} color=${m.color?.getHexString?.()} map=${!!m.map} alphaMap=${!!m.alphaMap} opacity=${m.opacity} blend=${m.blending} dist=${hit.distance.toFixed(1)} parent=${o.parent?.type}`;
+        });
+      }, [[300, 560], [200, 600], [380, 520], [500, 400]])));
       if (await page.evaluate(() => !!window.__wreckline.state.me.choices)) await page.keyboard.press('Digit1');
     }
   }

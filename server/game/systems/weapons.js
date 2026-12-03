@@ -1,7 +1,7 @@
 import { INPUT, CAR_RADIUS, TIMING } from '../../../shared/constants.js';
 import { EV } from '../../../shared/protocol.js';
 import { WEAPONS } from '../../../shared/combat/weapons.js';
-import { GUNS, GUN_IDS, activeGun } from '../../../shared/garage/loadout.js';
+import { CHASSIS, GUNS, GUN_IDS, activeGun } from '../../../shared/garage/loadout.js';
 import { wrapAngle, round2 } from '../../../shared/math.js';
 import { applyDamage } from './damage.js';
 
@@ -116,10 +116,16 @@ function fireRocket(world, car) {
   const target = findTarget(world, car, cfg.lockRange, cfg.lockCone);
   // The top launcher tier fires a pair: one from each side, fanning out before they home in.
   const pods = tier >= cfg.damage.length ? [-1, 1] : [0];
+  // Rockets leave the roof pod pitched up and climb before they turn onto the target.
+  const podY = (CHASSIS[car.loadout.ch] || CHASSIS.brawler).pod + (car.y || 0);
   for (const side of pods) {
+    const h = car.h + side * 0.22, c = Math.cos(cfg.launchPitch) * cfg.launchSpeed;
     world.rockets.push({
-      id: world.nextEntityId++, owner: car.id, tier,
-      x: car.x + Math.cos(car.h) * 2.6 - Math.sin(car.h) * side * 1.1, z: car.z + Math.sin(car.h) * 2.6 + Math.cos(car.h) * side * 1.1, h: car.h + side * 0.16,
+      id: world.nextEntityId++, owner: car.id, tier, age: 0,
+      x: car.x - Math.cos(car.h) * 0.6 - Math.sin(car.h) * side * 0.45, y: podY, z: car.z - Math.sin(car.h) * 0.6 + Math.cos(car.h) * side * 0.45,
+      // Inherit the car's own speed so a rocket fired at full pace does not fall behind its launcher.
+      vx: Math.cos(h) * c + car.vx, vy: Math.sin(cfg.launchPitch) * cfg.launchSpeed, vz: Math.sin(h) * c + car.vz,
+      h, pitch: cfg.launchPitch,
       life: cfg.life, target: target ? target.id : 0, ti: car.ti, damageScale: pods.length > 1 ? 0.62 : 1,
     });
   }

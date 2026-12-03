@@ -4,6 +4,7 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
+import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { buildEnvironment } from './scene/Environment.js';
 import { buildTrackMesh } from './scene/TrackMesh.js';
@@ -95,11 +96,13 @@ export class Renderer {
     this.effects = new Effects(this.scene, assets);
     this.cars = new CarViews(this.scene, this.effects, assets, track);
     this.projectiles = new Projectiles(this.scene, this.effects, assets);
+    this.projectiles.onLaunch = (owner) => this.cars.launched(owner);
     this.reticle = createReticle();
     this.scene.add(this.reticle);
     this.projected = new THREE.Vector3();
+    this.raycaster = new THREE.Raycaster(); // used by diagnostics and tools
     this.pickups = new Pickups(this.scene, track, assets);
-    this.chase = new ChaseCamera(this.camera);
+    this.chase = new ChaseCamera(this.camera, track);
     // Real headlights for the local car: one spot light that actually illuminates the road.
     this.headlight = new THREE.SpotLight(0xfff0d8, 0, 90, 0.48, 0.8, 1.6);
     this.scene.add(this.headlight, this.headlight.target);
@@ -134,6 +137,26 @@ export class Renderer {
     const target = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: preset.msaa });
     this.composer = new EffectComposer(this.gl, target);
     this.composer.addPass(new RenderPass(this.scene, this.camera));
+    // Ambient occlusion (high and ultra): contact shadow where tyres meet the road, under cars,
+    // in the corners of barriers and buildings. It grounds everything in the scene.
+    this.ao = null;
+    if (preset.ao) {
+      this.ao = new GTAOPass(this.scene, this.camera, 1, 1, undefined, { radius: 1.6, distanceExponent: 1.4, thickness: 1.2, scale: 1, samples: 12, distanceFallOff: 1, screenSpaceRadius: false });
+      this.ao.blendIntensity = 0.9;
+      // GTAO draws its depth/normal pre-pass with one override material, which ignores alpha.
+      // Keep out of it everything that is see-through: wire fences (alpha-tested), glows,
+      // smoke, sprites and decals; otherwise they would cast solid black occlusion.
+      this.ao.overrideVisibility = function hideSeeThrough() {
+        const cache = this._visibilityCache;
+        this.scene.traverse((object) => {
+          cache.set(object, object.visible);
+          const m = object.material;
+          const material = Array.isArray(m) ? m[0] : m;
+          if (object.isPoints || object.isLine || object.isSprite || (material && (material.transparent || material.alphaTest > 0 || material.blending === THREE.AdditiveBlending))) object.visible = false;
+        });
+      };
+      this.composer.addPass(this.ao);
+    }
     this.composer.addPass(new ShaderPass(SAFE));
     this.bloom = null;
     if (preset.bloom) {
@@ -154,6 +177,8 @@ export class Renderer {
     this.composer.setSize(w, h);
     // Bloom is a blur, so half resolution looks the same and costs a quarter.
     this.bloom?.setSize((w * this.pixelRatio) / 2, (h * this.pixelRatio) / 2);
+    // AO is soft by nature: half resolution, a quarter of the cost.
+    this.ao?.setSize((w * this.pixelRatio) / 2, (h * this.pixelRatio) / 2);
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
     this.effects.setViewport(h * this.pixelRatio);

@@ -16,7 +16,7 @@ const out = path.join(root, 'tests/artifacts');
 const PORT = 8094;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 /** scenario → [what to stage, seconds of effect time to advance before the picture] */
-const SCENARIOS = { vulcan: 0.035, scatter: 0.03, rail: 0.05, cannon: 0.06, impact: 0.05, rocket: 0.0, boom1: 0.16, boom2: 0.55, nitro: 0.05, reticle: 0, launch: 0.05, charge: 0 };
+const SCENARIOS = { vulcan: 0.035, scatter: 0.03, rail: 0.05, cannon: 0.06, impact: 0.05, rocket: 0.0, boom1: 0.16, boom2: 0.55, nitro: 0.05, reticle: 0, launch: 0.05, charge: 0, arc: 0, arcside: 0 };
 const wanted = process.argv.slice(2).length ? process.argv.slice(2) : Object.keys(SCENARIOS);
 
 await mkdir(out, { recursive: true });
@@ -70,6 +70,41 @@ try {
         Object.defineProperty(me, 'flags', { get: () => 1 | 16 | 32 | 64, set() {}, configurable: true });
         const model = r.cars.get(s.myId); model.chargeT = 0.32;
         for (let i = 0; i < 40; i++) { model.charge.getWorldPosition(r.cars.muzzle); fx.chargeSpark(r.cars.muzzle.x, r.cars.muzzle.y, r.cars.muzzle.z, 0.8); fx.realUpdate(0.01, r.camera); }
+      }
+      if (name === 'arc' || name === 'arcside') {
+        // Fit the roof pod on the local car, then fly the server's rocket law step by step.
+        const info = s.roster.get(s.myId);
+        Object.defineProperty(info, 'up', { get: () => ({ rockets: 2 }), set() {}, configurable: true });
+        const model = r.cars.get(s.myId);
+        const R = { speed: 92, turn: 3.2, launchSpeed: 40, launchPitch: 0.5, boost: 0.38, accel: 140 };
+        const podY = (model.chassis?.pod || 2.45);
+        let x = me.x - f[0] * 0.6, z = me.z - f[1] * 0.6, y = podY;
+        const c = Math.cos(R.launchPitch) * R.launchSpeed;
+        // The launching car is doing about 40 m/s, as in a race.
+        let vx = f[0] * (c + 40), vy = Math.sin(R.launchPitch) * R.launchSpeed, vz = f[1] * (c + 40);
+        const [tx, tz] = at(name === 'arc' ? 70 : 60, 0);
+        const rocket = r.projectiles.makeRocket(); rocket.rotation.order = 'YZX'; r.scene.add(rocket); g.labRocket = rocket;
+        fx.rocketLaunch(x, y, z, heading, R.launchPitch);
+        let px = x, py = y, pz = z, h = heading, pitch = R.launchPitch;
+        const steps = name === 'arc' ? 40 : 52;
+        for (let i = 0, age = 0; i < steps; i++, age += 1 / 60) {
+          let sp = Math.hypot(vx, vy, vz); let dx = vx / sp, dy = vy / sp, dz = vz / sp; sp = Math.min(R.speed, sp + R.accel / 60);
+          if (age < R.boost) dy -= 1.15 / 60;
+          else { let wx = tx - x, wy = 1.1 - y, wz = tz - z; const d = Math.hypot(wx, wy, wz); wx /= d; wy /= d; wz /= d;
+            const ang = Math.acos(Math.max(-1, Math.min(1, dx * wx + dy * wy + dz * wz))), k = Math.min(1, (R.turn * (d < 25 ? 1.6 : 1) / 60) / (ang || 1));
+            dx += (wx - dx) * k; dy += (wy - dy) * k; dz += (wz - dz) * k; }
+          const n = Math.hypot(dx, dy, dz); vx = dx / n * sp; vy = dy / n * sp; vz = dz / n * sp;
+          x += vx / 60; y += vy / 60; z += vz / 60; h = Math.atan2(vz, vx); pitch = Math.asin(vy / sp);
+          fx.rocketTrail(x, y, z, h, pitch, px, py, pz); px = x; py = y; pz = z;
+          fx.realUpdate(1 / 60, r.camera);
+        }
+        rocket.position.set(x, y, z); rocket.rotation.y = -h; rocket.rotation.z = pitch;
+        if (name === 'arcside') {
+          // A camera off to the side, level with the flight, shows the shape of the arc.
+          const mx = (me.x + tx) / 2, mz = (me.z + tz) / 2;
+          r.camera.position.set(mx - f[1] * 55, 9, mz + f[0] * 55);
+          r.camera.lookAt(mx, 4, mz);
+        }
       }
       if (name.startsWith('boom')) { const [x, z] = at(24, 2); fx.explosion(x, z, 1, 24); }
       for (let t = 0; t < advance; t += 1 / 120) fx.realUpdate(1 / 120, r.camera);
